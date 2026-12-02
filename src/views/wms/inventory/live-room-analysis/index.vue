@@ -21,22 +21,32 @@
     </header>
 
     <section class="live-rooms__filters">
-      <label>
+      <div class="filter-field">
         <span class="filter-head">
           <el-tooltip :content="t('可以只选一间，也可以同时选几间。留空就是 8 间一起看。')" placement="top" :show-after="200">
             <span class="filter-name">{{ t('直播间') }}<i class="filter-tip">?</i></span>
           </el-tooltip>
         </span>
-        <el-select v-model="roomIds" multiple clearable collapse-tags :max-collapse-tags="1" :placeholder="t('全部直播间')">
+        <el-select
+          v-model="roomIds"
+          multiple
+          clearable
+          collapse-tags
+          :max-collapse-tags="1"
+          teleported
+          popper-class="live-room-filter-popper"
+          :placeholder="t('全部直播间')"
+        >
           <el-option v-for="room in rooms" :key="room.id" :label="room.name" :value="room.id" />
         </el-select>
-      </label>
-      <label>
+      </div>
+      <div class="filter-field is-category" :class="{ 'has-tree': categoryMode !== 'all' }">
         <span class="filter-name-row">
-          <el-tooltip :content="t('按商品分类筛选。选中上一级分类时，它下面的子分类也一起算。可以只选分类。')" placement="top" :show-after="200">
+          <el-tooltip :content="t('先选怎么看分类：不限分类、只选一个分类看品牌，或一次选多个分类。选中上一级时，它下面的子分类也一起算。')" placement="top" :show-after="200">
             <span class="filter-name">{{ t('分类') }}<i class="filter-tip">?</i></span>
           </el-tooltip>
           <button
+            v-show="categoryMode !== 'all'"
             type="button"
             class="filter-switch"
             :class="{ 'is-on': hideEmptyCategories }"
@@ -46,20 +56,54 @@
             <el-icon :size="12"><Filter /></el-icon>{{ t('只显示有数据') }}
           </button>
         </span>
-        <el-tree-select
-          v-model="categoryId"
-          :data="categoryTreeVisible"
-          :props="{ value: 'id', label: 'label', children: 'children' }"
-          value-key="id"
-          check-strictly
-          clearable
-          filterable
-          default-expand-all
-          :placeholder="t('全部分类')"
-          @change="onCategoryChange"
-        />
-      </label>
-      <label>
+        <div class="filter-pair">
+          <el-select v-model="categoryMode" class="filter-pair__mode" teleported popper-class="live-room-filter-popper" @change="onCategoryModeChange">
+            <el-option value="all" :label="t('不限分类')" />
+            <el-option value="single" :label="t('单分类 · 看品牌')" />
+            <el-option value="multi" :label="t('多分类')" />
+          </el-select>
+          <el-tree-select
+            v-if="categoryMode === 'single'"
+            :key="'category-single-' + categoryPickerEpoch"
+            v-model="categoryIdSingle"
+            class="filter-pair__tree"
+            :data="categoryPickerTree"
+            :props="{ value: 'id', label: 'label', children: 'children' }"
+            value-key="id"
+            check-strictly
+            clearable
+            filterable
+            teleported
+            popper-class="live-room-filter-popper"
+            default-expand-all
+            :placeholder="t('请选择一个分类')"
+            @change="onCategoryChange"
+          />
+          <el-tree-select
+            v-else-if="categoryMode === 'multi'"
+            :key="'category-multi-' + categoryPickerEpoch"
+            v-model="categoryIds"
+            class="filter-pair__tree"
+            :data="categoryPickerTree"
+            :props="{ value: 'id', label: 'label', children: 'children' }"
+            value-key="id"
+            multiple
+            collapse-tags
+            :max-collapse-tags="1"
+            show-checkbox
+            check-strictly
+            check-on-click-node
+            clearable
+            filterable
+            teleported
+            popper-class="live-room-filter-popper"
+            default-expand-all
+            :placeholder="t('请选择一个或多个分类')"
+            @change="onCategoryChange"
+          />
+        </div>
+      </div>
+      <div class="filter-field">
         <span class="filter-name-row">
           <el-tooltip :content="t('按品牌名字筛选，同一个名字只出现一次。选了分类之后，和商品管理里这个分类能选的品牌一致。有的分类是开放品牌，品牌并没有单独建在这个分类下面。')" placement="top" :show-after="200">
             <span class="filter-name">{{ t('品牌') }}<i class="filter-tip">?</i></span>
@@ -74,7 +118,7 @@
             <el-icon :size="12"><Filter /></el-icon>{{ t('只显示有数据') }}
           </button>
         </span>
-        <el-select v-model="brandIds" multiple clearable filterable reserve-keyword default-first-option collapse-tags :max-collapse-tags="1" :placeholder="brandPlaceholder" :title="brandPlaceholder" @change="load">
+        <el-select v-model="brandIds" multiple clearable filterable reserve-keyword default-first-option collapse-tags :max-collapse-tags="1" teleported popper-class="live-room-filter-popper" :placeholder="brandPlaceholder" :title="brandPlaceholder" @change="load">
           <el-option v-for="brand in visibleBrandOptions" :key="brand.key" :label="brand.name" :value="brand.key">
             <span class="brand-option">
               <span class="brand-option__name">{{ brand.name }}</span>
@@ -82,8 +126,8 @@
             </span>
           </el-option>
         </el-select>
-      </label>
-      <label class="is-range">
+      </div>
+      <div class="filter-field is-range">
         <span class="filter-head">
           <el-tooltip :content="t('只看这段时间内卖掉的货。选了区间之后，已售出、已售出利润按区间统计，售罄率改成区间口径。未入库和已入库仍然是现在的库存。')" placement="top" :show-after="200">
             <span class="filter-name">{{ t('统计区间') }}<i class="filter-tip">?</i></span>
@@ -96,14 +140,16 @@
             value-format="YYYY-MM-DD"
             unlink-panels
             clearable
+            teleported
+            popper-class="live-room-filter-popper"
             :start-placeholder="t('开始日期')"
             :end-placeholder="t('结束日期')"
             :shortcuts="soldRangeShortcuts"
             @change="load"
           />
         </div>
-      </label>
-      <label class="is-sku">
+      </div>
+      <div class="filter-field is-sku">
         <span class="filter-head">
           <el-tooltip :content="t('输入或粘贴 SKU 编号后按回车。下面的商品明细会滚到这一行并标黄。只影响明细列表，不改变上面的统计。')" placement="top" :show-after="200">
             <span class="filter-name">{{ t('SKU 定位') }}<i class="filter-tip">?</i></span>
@@ -116,7 +162,7 @@
           @keyup.enter="findSku"
           @clear="clearSkuFind"
         />
-      </label>
+      </div>
     </section>
 
     <el-alert v-if="missingNames.length" :title="t('没有找到这些直播间') + '：' + missingNames.join('、')" type="warning" :closable="false" />
@@ -138,7 +184,9 @@
             <span class="metric__mark">{{ t(card.title) }}</span>
           </span>
           <strong>{{ card.value }}</strong>
-          <em>{{ t(card.brief) }}</em>
+          <el-tooltip :content="t(card.brief)" placement="top" :show-after="200">
+            <em>{{ t(card.brief) }}</em>
+          </el-tooltip>
           <small :class="explainKey === card.key ? 'is-close' : 'is-open'">{{ explainKey === card.key ? t('收起说明') : t('查看怎么统计') }}</small>
         </button>
       </div>
@@ -161,7 +209,13 @@
       <article class="chart" :class="chartClass('mix')">
         <header class="chart__head">
           <span class="chart__name" :title="chartTitle('库存状态占比')">{{ t('库存状态占比') }}</span>
-          <span class="chart__tools"><button type="button" class="chart__focus" @click.stop="focusChart('mix')">{{ focusLabel('mix') }}</button></span>
+          <span class="chart__tools">
+            <span class="chart__orient" @click.stop>
+              <button type="button" :class="{ 'is-on': mixMeasure === 'qty' }" @click="mixMeasure = 'qty'">{{ t('按数量') }}</button>
+              <button type="button" :class="{ 'is-on': mixMeasure === 'amount' }" :disabled="!amountModeReady" :title="amountModeReady ? '' : t('没有价格权限')" @click="mixMeasure = 'amount'">{{ t('按金额') }}</button>
+            </span>
+            <button type="button" class="chart__focus" @click.stop="focusChart('mix')">{{ focusLabel('mix') }}</button>
+          </span>
         </header>
         <div class="chart__scope" :class="{ 'is-empty': !scopeChips.length && !hasRange }" @click.stop>
           <template v-if="scopeChips.length || hasRange">
@@ -179,9 +233,13 @@
           </template>
           <span v-else class="chart__scope-empty">{{ t('全部直播间 · 全部分类 · 全部品牌 · 全部时间') }}</span>
         </div>
-        <p v-if="focusId === 'mix'" class="chart__note" @click.stop>{{ t(chartNote.mix) }}</p>
-        <div class="chart__plot" :class="{ 'has-side': focusId === 'mix' && mixSideRows.length }">
+        <p v-if="focusId === 'mix' && !enlargedRoomId" class="chart__note" @click.stop>{{ t(chartNote.mix) }}</p>
+        <div v-show="!(focusId === 'mix' && enlargedRoomId)" class="chart__plot" :class="{ 'has-side': focusId === 'mix' && mixSideRows.length, 'has-cat': showMixCategoryPie }">
           <div ref="mixEl" class="chart__canvas" />
+          <div v-if="showMixCategoryPie" class="chart__pie is-mix-cat" @click.stop>
+            <header>{{ mixCategoryPieTitle }}</header>
+            <div ref="mixCategoryEl" class="chart__pie-canvas" />
+          </div>
           <div v-if="focusId === 'mix' && mixSideRows.length" class="chart__side is-mix" @click.stop>
             <header><span>{{ t('各直播间占每种状态的比例') }}</span></header>
             <div class="chart__side-head">
@@ -205,7 +263,13 @@
       <article class="chart" :class="chartClass('compare')">
         <header class="chart__head">
           <span class="chart__name" :title="chartTitle('直播间对比')">{{ t('直播间对比') }}</span>
-          <span class="chart__tools"><button type="button" class="chart__focus" @click.stop="focusChart('compare')">{{ focusLabel('compare') }}</button></span>
+          <span class="chart__tools">
+            <span class="chart__orient" @click.stop>
+              <button type="button" :class="{ 'is-on': compareMeasure === 'qty' }" @click="compareMeasure = 'qty'">{{ t('按数量') }}</button>
+              <button type="button" :class="{ 'is-on': compareMeasure === 'amount' }" :disabled="!amountModeReady" :title="amountModeReady ? '' : t('没有价格权限')" @click="compareMeasure = 'amount'">{{ t('按金额') }}</button>
+            </span>
+            <button type="button" class="chart__focus" @click.stop="focusChart('compare')">{{ focusLabel('compare') }}</button>
+          </span>
         </header>
         <div class="chart__scope" :class="{ 'is-empty': !scopeChips.length && !hasRange }" @click.stop>
           <template v-if="scopeChips.length || hasRange">
@@ -411,18 +475,45 @@
           </div>
         </div>
       </article>
+
+      <article class="chart is-price-band" :class="chartClass('price')">
+        <header class="chart__head">
+          <span class="chart__name" :title="chartTitle('价格区间分布')">{{ t('价格区间分布') }}</span>
+          <span class="chart__tools"><button type="button" class="chart__focus" @click.stop="focusChart('price')">{{ focusLabel('price') }}</button></span>
+        </header>
+        <div class="chart__scope" :class="{ 'is-empty': !scopeChips.length && !hasRange }" @click.stop>
+          <template v-if="scopeChips.length || hasRange">
+            <el-tooltip v-for="chip in [...scopeChips, ...chartScopeMixin]" :key="chip.key" placement="top" :show-after="150" popper-class="chart-scope-tip">
+              <template #content>
+                <div class="chart-scope-tip__inner">
+                  <b>{{ chip.label }}</b>
+                  <span>{{ chip.full }}</span>
+                </div>
+              </template>
+              <span class="chart__scope-item" :class="'is-' + chip.key">
+                <i>{{ chip.label }}</i>{{ chip.value }}
+              </span>
+            </el-tooltip>
+          </template>
+          <span v-else class="chart__scope-empty">{{ t('全部直播间 · 全部分类 · 全部品牌 · 全部时间') }}</span>
+        </div>
+        <p v-if="focusId === 'price'" class="chart__note" @click.stop>{{ t(chartNote.price) }}</p>
+        <div class="chart__plot">
+          <div ref="priceEl" class="chart__canvas" />
+        </div>
+      </article>
     </section>
-    <section v-if="focusId === 'mix' && categoryId" class="split-board" v-loading="splitLoading">
+    <section v-if="focusId === 'mix' && singleCategory && !enlargedRoomId" class="split-board" v-loading="splitLoading">
       <article>
-        <header>{{ t('未入库') }} · {{ t('各品牌占比') }}</header>
+        <header>{{ t('未入库') }} · {{ t(mixMeasure === 'amount' ? '各品牌金额占比' : '各品牌占比') }}</header>
         <div ref="splitUnstockedEl" class="split-board__canvas" />
       </article>
       <article>
-        <header>{{ t('已入库') }} · {{ t('各品牌占比') }}</header>
+        <header>{{ t('已入库') }} · {{ t(mixMeasure === 'amount' ? '各品牌金额占比' : '各品牌占比') }}</header>
         <div ref="splitStockedEl" class="split-board__canvas" />
       </article>
       <article>
-        <header>{{ t('已售出') }} · {{ t('各品牌占比') }}</header>
+        <header>{{ t('已售出') }} · {{ t(mixMeasure === 'amount' ? '各品牌金额占比' : '各品牌占比') }}</header>
         <div ref="splitSoldEl" class="split-board__canvas" />
       </article>
     </section>
@@ -437,26 +528,80 @@
       </ul>
     </section>
 
-    <section v-if="focusId === 'mix'" class="live-rooms__cards">
-      <button
+    <section v-if="focusId === 'mix' && enlargedRoom" class="room-focus">
+      <header>
+        <div>
+          <strong class="room-chip" :style="{ '--room-color': roomColor(enlargedRoom.name) }">{{ enlargedRoom.name }}</strong>
+          <p>{{ t('只放大这一间。上面的总环形图先收起来，筛选仍以顶部为准。点收回或再点同一间即可回去。') }}</p>
+        </div>
+        <button type="button" class="room__zoom is-on" @click="enlargeRoom(enlargedRoom.id)">
+          <el-icon><ScaleToOriginal /></el-icon><span>{{ t('收回总览') }}</span>
+        </button>
+      </header>
+      <div class="room-focus__plots" :class="{ 'has-brand': singleCategory }">
+        <article>
+          <header>{{ t(mixMeasure === 'amount' ? '状态金额' : '状态数量') }}</header>
+          <div ref="roomFocusStatusEl" class="room-focus__canvas" />
+        </article>
+        <article v-if="singleCategory">
+          <header>{{ t(mixMeasure === 'amount' ? '品牌金额' : '品牌占比') }}</header>
+          <div ref="roomFocusBrandEl" class="room-focus__canvas" />
+        </article>
+      </div>
+      <ul>
+        <li><i class="is-unstocked" />{{ t('未入库') }} {{ roomStatusText(enlargedRoom, 'unstocked') }}</li>
+        <li><i class="is-stocked" />{{ t('已入库') }} {{ roomStatusText(enlargedRoom, 'stocked') }}</li>
+        <li><i class="is-sold" />{{ t('已售出') }} {{ roomStatusText(enlargedRoom, 'sold') }}</li>
+      </ul>
+    </section>
+
+    <section v-if="focusId === 'mix'" class="live-rooms__cards-wrap">
+      <div class="room-toolbar" @click.stop>
+        <div class="room-toolbar__copy">
+          <strong>{{ t('各直播间') }}</strong>
+          <span>{{ t('每张卡片右上角都可以单独放大。放大后上方只看这一间，收回后回到总体分析。') }}</span>
+        </div>
+        <span class="chart__orient">
+          <button type="button" :class="{ 'is-on': mixMeasure === 'qty' }" @click="mixMeasure = 'qty'">{{ t('按数量') }}</button>
+          <button type="button" :class="{ 'is-on': mixMeasure === 'amount' }" :disabled="!amountModeReady" :title="amountModeReady ? '' : t('没有价格权限')" @click="mixMeasure = 'amount'">{{ t('按金额') }}</button>
+        </span>
+      </div>
+      <section class="live-rooms__cards">
+      <article
         v-for="room in shownRooms"
         :key="room.id"
-        type="button"
         class="room"
-        :class="{ 'is-on': roomIds.includes(room.id) }"
-        @click="pickRoom(room.id)"
+        :class="{ 'is-on': enlargedRoomId === room.id, 'has-brand': singleCategory }"
       >
         <header>
           <strong class="room-chip" :style="{ '--room-color': roomColor(room.name) }">{{ room.name }}</strong>
-          <span>{{ rateText(room.stocked, room.sold) }}</span>
+          <button
+            type="button"
+            class="room__zoom"
+            :class="{ 'is-on': enlargedRoomId === room.id }"
+            @click.stop="enlargeRoom(room.id)"
+          >
+            <el-icon><component :is="enlargedRoomId === room.id ? ScaleToOriginal : FullScreen" /></el-icon>
+            <span>{{ enlargedRoomId === room.id ? t('收回总览') : t('放大这一间') }}</span>
+          </button>
         </header>
-        <div :ref="el => setPieEl(room.id, el)" class="room__pie" />
+        <div class="room__plots">
+          <div class="room__status">
+            <small>{{ t(mixMeasure === 'amount' ? '状态金额' : '状态数量') }}</small>
+            <div :ref="el => setPieEl(room.id, el)" class="room__pie" />
+          </div>
+          <div v-if="singleCategory" class="room__brand">
+            <small>{{ t(mixMeasure === 'amount' ? '品牌金额' : '品牌占比') }}</small>
+            <div :ref="el => setBrandPieEl(room.id, el)" class="room__pie" />
+          </div>
+        </div>
         <ul>
-          <li><i class="is-unstocked" />{{ t('未入库') }} {{ formatQty(room.unstocked) }}</li>
-          <li><i class="is-stocked" />{{ t('已入库') }} {{ formatQty(room.stocked) }}</li>
-          <li><i class="is-sold" />{{ t('已售出') }} {{ formatQty(room.sold) }}</li>
+          <li><i class="is-unstocked" />{{ t('未入库') }} {{ roomStatusText(room, 'unstocked') }}</li>
+          <li><i class="is-stocked" />{{ t('已入库') }} {{ roomStatusText(room, 'stocked') }}</li>
+          <li><i class="is-sold" />{{ t('已售出') }} {{ roomStatusText(room, 'sold') }}</li>
         </ul>
-      </button>
+      </article>
+      </section>
     </section>
     </el-card>
 
@@ -561,11 +706,11 @@
 
 <script setup>
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Box, DataAnalysis, Filter, Money, ShoppingBag, Van } from '@element-plus/icons-vue'
+import { Box, Coin, DataAnalysis, Filter, FullScreen, Money, ScaleToOriginal, ShoppingBag, Ticket, Van, Wallet } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import { listItemBrand } from '@/api/wms/itemBrand'
 import { warehouseOptions } from '@/api/wms/warehouse'
-import { warehouseProductBrandSplit, warehouseProductDetails, warehouseProductFilterCounts, warehouseProductRoomSnapshots } from '@/api/wms/warehouseProducts'
+import { warehouseProductBrandSplit, warehouseProductCategorySplit, warehouseProductDetails, warehouseProductFilterCounts, warehouseProductPriceBands, warehouseProductRoomSnapshots } from '@/api/wms/warehouseProducts'
 import { useWmsStore } from '@/store/modules/wms'
 import useSettingsStore from '@/store/modules/settings'
 import { translateByMap } from '@/locales/runtime-map'
@@ -757,6 +902,10 @@ const EN = {
   '售价或成本价没填的货不计入利润': 'Pieces missing either price are left out of profit',
   '未入库、已入库、已售出，各占三种状态合计的比例。三件货可能重叠：比如一件已经卖掉的货，也可能同时被算进「已入库」，所以三个比例加起来一定等于 100%，但三张卡片的数字不能互相加总。下方的小饼图按同样的算法拆到每一间。': 'Not inbound, in stock, and sold as shares of the combined total. The three groups can overlap: a piece that was sold may also count as in stock, so the percentages add up to 100% even though the card numbers must not be added together. The small pies below apply the same calculation room by room.',
   '每一间一条柱子，未入库、已入库、已售出分别堆叠。三种口径互相独立，柱子的高度只是这三种口径摆在一起对比，不代表这间一共有多少件货。': 'One bar per room, with not inbound, in stock, and sold stacked separately. The three measures are independent, so the bar height is only a side-by-side comparison and is not the total piece count for that room.',
+  '每一间一条柱子，未入库、已入库、已售出分别堆叠。三种口径互相独立，柱子的高度只是这三种口径摆在一起对比，不代表这间一共有多少件货。可用右上角切换成按金额。': 'One bar per room, with not inbound, in stock, and sold stacked separately. The three measures are independent, so the bar height is only a side-by-side comparison and is not the total piece count. Use the top-right switch to view amounts.',
+  '每一间一条柱子，未入库金额、已入库金额、已售出金额分别堆叠。未入库和已入库用成本，已售出用售价。柱子高度只是三种金额摆在一起对比，不代表这间一共有多少钱。': 'One bar per room, stacking not-inbound cost, in-stock cost, and sold amount. Not inbound and in stock use cost; sold uses selling price. Bar height is only a comparison, not a combined total.',
+  '未入库、已入库、已售出，各占三种状态合计的比例。三件货可能重叠：比如一件已经卖掉的货，也可能同时被算进「已入库」，所以三个比例加起来一定等于 100%，但三张卡片的数字不能互相加总。下方的小饼图按同样的算法拆到每一间。可用右上角切换成按金额。': 'Not inbound, in stock, and sold as shares of the combined total. The three groups can overlap, so the percentages add up to 100% even though the cards must not be added together. The small pies below use the same method. Use the top-right switch to view amounts.',
+  '未入库、已入库、已售出按金额占三种状态合计的比例。未入库和已入库用成本价，已售出用售价。三种口径可能重叠，比例加起来是 100%，但和上面 8 张卡片不能互相加总。右边分类图和下方子仓库图都跟这个数量/金额开关走。': 'Not inbound, in stock, and sold as shares of combined amount. Not inbound and in stock use cost; sold uses selling price. The three groups can overlap. The category pie and room pies follow this quantity/amount switch.',
   '按已售出件数从多到少排序。已售出指已完成销售的出库，和上面「已售出排名」的口径一致。': 'Ranked by sold quantity from high to low. Sold means completed sales outbound, the same measure as the Sold ranking above.',
   '售罄率 = 已售出 ÷（已入库 + 已售出）。按这个比例从高到低排序。已入库或已售出都为 0 的直播间，比例按 0 排在最后。': 'Sell-through = sold ÷ (in stock + sold), ranked from high to low. Rooms with both in stock and sold at 0 are shown as 0 and placed last.',
   '售罄率 = 已售出 ÷（已入库 + 已售出）。按这个比例从高到低排序。已入库或已售出都为 0 的直播间，比例按 0 排在最后。右侧饼图把这些售罄率相加作为分母，看每一间占的比重。': 'Sell-through = sold ÷ (in stock + sold), ranked from high to low. Rooms with both at 0 are placed last. The pie on the right sums these rates as the denominator to show each room\u2019s share.',
@@ -770,7 +919,49 @@ const EN = {
   暂无数量: 'No quantity',
   其他: 'Other',
   包含: 'Includes',
-  '还有 {0} 个品牌': '{0} more brands'
+  '还有 {0} 个品牌': '{0} more brands',
+  '按商品分类筛选，可以多选。选中上一级分类时，它下面的子分类也一起算。只选一个分类时，放大库存状态占比会看品牌；选了多个分类时，看这些分类各自的占比。': 'Filter by category. Multiple categories are allowed. Selecting a parent also includes its children. Enlarge Inventory mix to see brands when one category is selected, or the selected categories when several are selected.',
+  未入库金额: 'Not-inbound cost',
+  已入库金额: 'In-stock cost',
+  已售出金额: 'Sold amount',
+  已售出成本: 'Sold cost',
+  '已归属本直播间、但系统中尚无库存记录的待入库商品，按成本价合计': 'Cost of goods mapped to this room with no inventory record yet',
+  '本直播间当前在库商品按成本价合计': 'Cost of current in-stock goods in this room',
+  '已完成销售出库的商品按售价合计': 'Selling-price total of completed sales outbound',
+  '已完成销售出库的商品按成本价合计': 'Cost total of completed sales outbound',
+  价格区间分布: 'Price bands',
+  '$1,000 以下': 'Under $1,000',
+  '$1,000 – $2,000': '$1,000 – $2,000',
+  '$2,000 – $5,000': '$2,000 – $5,000',
+  '$5,000 及以上': '$5,000 and up',
+  未标价: 'No price',
+  '按售价（没有售价时用成本价）把货分到四个价位。柱子是未入库、已入库、已售出件数，三种口径互相独立，不能加总。': 'Goods are grouped by selling price, or cost if selling price is missing, into four bands. Bars are not-inbound, in-stock, and sold quantities; the three measures are independent and must not be added together.',
+  各分类占比: 'Share by category',
+  所选分类占比: 'Selected categories',
+  品牌占比: 'Brand share',
+  分类占比: 'Category share',
+  不限分类: 'All categories',
+  '单分类 · 看品牌': 'One category · brands',
+  多分类: 'Several categories',
+  请选择一个分类: 'Select one category',
+  请选择一个或多个分类: 'Select one or more categories',
+  '当前不限分类，下方按全部分类汇总': 'No category limit. Charts use all categories.',
+  '先选怎么看分类：不限分类、只选一个分类看品牌，或一次选多个分类。选中上一级时，它下面的子分类也一起算。': 'First choose how to use categories: all categories, one category for brand mix, or several categories. Selecting a parent includes its children.',
+  '只放大这一间。上面的总环形图先收起来，筛选仍以顶部为准。点收回或再点同一间即可回去。': 'This room is enlarged. The summary donuts above are hidden. Filters still come from the top bar. Collapse to go back.',
+  '点卡片右上角放大这一间': 'Use the top-right of a card to enlarge that room',
+  放大这一间: 'Enlarge this room',
+  收回总览: 'Back to overview',
+  '每张卡片右上角都可以单独放大。放大后上方只看这一间，收回后回到总体分析。': 'Use Enlarge this room on a card. The chart above then shows only that room; collapse to return to the overall mix.',
+  按数量: 'By quantity',
+  按金额: 'By amount',
+  各直播间: 'Rooms',
+  状态数量: 'Status qty',
+  状态金额: 'Status amount',
+  品牌金额: 'Brand amount',
+  各品牌金额占比: 'Brand amount share',
+  各分类金额占比: 'Category amount share',
+  所选分类金额占比: 'Selected category amount',
+  暂无金额: 'No amount'
 }
 const settings = useSettingsStore()
 const isEn = computed(() => (settings.language || 'zh-cn') === 'en')
@@ -780,7 +971,7 @@ watch(isEn, async () => {
   await nextTick()
   render()
   // 品牌饼图的数据里带着品牌名，「其他」这类文案也随语言变化，所以直接重新拉一次
-  if (focusId.value === 'mix' && categoryId.value) await loadBrandSplit()
+  if (focusId.value === 'mix' && singleCategory.value) await loadBrandSplit()
   else renderSplits()
 })
 const { proxy } = getCurrentInstance()
@@ -884,7 +1075,7 @@ async function loadDetails() {
   try {
     const result = await warehouseProductDetails({
       warehouseIds: targets.map(room => room.id).join(','),
-      itemCategory: categoryId.value || undefined,
+      itemCategory: categoryQuery(),
       itemBrand: selectedBrandIds.value,
       skuCode: activeSku.value ? skuFind.value.trim() : undefined,
       pageNum: detailPage.value,
@@ -943,7 +1134,30 @@ const rangeLabel = computed(() => {
   if (start && end) return `${start} ~ ${end}`
   return start || end
 })
-const categoryId = ref(null)
+const categoryIds = ref([])
+const categoryMode = ref('all')
+const pickedCategoryIds = computed(() => {
+  if (categoryMode.value === 'all') return []
+  return (Array.isArray(categoryIds.value) ? categoryIds.value : []).filter(id => id != null && id !== '')
+})
+const categoryIdSingle = computed({
+  get: () => pickedCategoryIds.value[0] ?? null,
+  set: value => {
+    categoryIds.value = value == null || value === '' ? [] : [value]
+  }
+})
+const singleCategory = computed(() => categoryMode.value === 'single' && pickedCategoryIds.value.length === 1)
+const multiCategory = computed(() => categoryMode.value === 'multi' && pickedCategoryIds.value.length > 1)
+function onCategoryModeChange() {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  categoryIds.value = []
+  categoryBrandRows.value = null
+  enlargedRoomId.value = ''
+  onCategoryChange()
+}
+function categoryQuery() {
+  return pickedCategoryIds.value.length ? pickedCategoryIds.value : undefined
+}
 const brandIds = ref([])
 const categoryBrandRows = ref(null)
 let categoryBrandToken = 0
@@ -961,7 +1175,7 @@ function groupBrands(rows) {
   }
   return [...groups.values()]
 }
-const brandOptions = computed(() => groupBrands(categoryId.value ? categoryBrandRows.value : wmsStore.itemBrandList))
+const brandOptions = computed(() => groupBrands(pickedCategoryIds.value.length ? categoryBrandRows.value : wmsStore.itemBrandList))
 const brandCounts = ref({})
 const categoryCounts = ref({})
 const hideEmptyCategories = ref(false)
@@ -976,11 +1190,68 @@ const categoryChildrenMap = computed(() => {
   walk(wmsStore.itemCategoryTreeList)
   return map
 })
+const categoryParentMap = computed(() => {
+  const map = {}
+  const walk = (nodes, parentId) => {
+    for (const node of nodes || []) {
+      map[String(node.id)] = parentId == null ? null : String(parentId)
+      walk(node.children, node.id)
+    }
+  }
+  walk(wmsStore.itemCategoryTreeList, null)
+  return map
+})
+function bucketCategoryId(leafId) {
+  const selected = pickedCategoryIds.value.map(id => String(id))
+  let current = leafId == null ? '' : String(leafId)
+  if (!current) return null
+  if (!selected.length) return current
+  const seen = new Set()
+  while (current && !seen.has(current)) {
+    if (selected.includes(current)) return current
+    seen.add(current)
+    current = categoryParentMap.value[current]
+  }
+  return null
+}
+function combinedQty(row) {
+  return (Number(row?.unstocked) || 0) + (Number(row?.stocked) || 0) + (Number(row?.sold) || 0)
+}
+function combinedAmount(row) {
+  return (Number(row?.unstockedAmount) || 0) + (Number(row?.stockedAmount) || 0) + (Number(row?.soldAmount) || 0)
+}
+function rowMeasureValue(row) {
+  return mixMeasure.value === 'amount' ? combinedAmount(row) : combinedQty(row)
+}
+function rollupCategoryRows(rows) {
+  const buckets = new Map()
+  for (const row of rows || []) {
+    const bucket = bucketCategoryId(row.categoryId)
+    if (!bucket) continue
+    const item = buckets.get(bucket) || { id: bucket, name: findCategoryLabel(bucket) || row.categoryName || bucket, value: 0 }
+    item.value += rowMeasureValue(row)
+    buckets.set(bucket, item)
+  }
+  return [...buckets.values()].filter(row => row.value > 0)
+}
+const mixCategoryRows = computed(() => {
+  const roomIds = new Set(shownRooms.value.map(room => String(room.id)))
+  return rollupCategoryRows(categorySplitRows.value.filter(row => roomIds.has(String(row.warehouseId))))
+})
+const showMixCategoryPie = computed(() => focusId.value === 'mix' && !singleCategory.value)
+const mixCategoryPieTitle = computed(() => {
+  if (mixMeasure.value === 'amount') return multiCategory.value ? t('所选分类金额占比') : t('各分类金额占比')
+  return multiCategory.value ? t('所选分类占比') : t('各分类占比')
+})
+function roomBrandRows(warehouseId) {
+  return roomBrandSplit.value
+    .filter(row => String(row.warehouseId) === String(warehouseId))
+    .map(row => ({ name: row.name, value: rowMeasureValue(row) }))
+}
 /** 只显示有数据的分类：本身有数、或下级有数就保留。父分类把子分类一起加，不会重复计算。 */
-const categoryTreeVisible = computed(() => {
-  if (!hideEmptyCategories.value) return wmsStore.itemCategoryTreeList
+function buildVisibleCategoryTree(counts) {
   const map = categoryChildrenMap.value
-  const own = categoryCounts.value
+  const own = counts || {}
   const totalOf = id => {
     const row = own[String(id)]
     const self = row ? (Number(row.unstocked) || 0) + (Number(row.stocked) || 0) + (Number(row.sold) || 0) : 0
@@ -995,9 +1266,30 @@ const categoryTreeVisible = computed(() => {
     })
     .filter(Boolean)
   return walk(wmsStore.itemCategoryTreeList)
-})
+}
+const categoryPickerTree = ref([])
+const categoryPickerEpoch = ref(0)
+let categoryPickerScope = ''
+function categoryPickerScopeOf(targets) {
+  const rooms = (targets || []).map(room => room.id).join(',')
+  const [start, end] = soldRange.value || []
+  return `${rooms}|${start || ''}|${end || ''}`
+}
+function syncCategoryPickerTree() {
+  categoryPickerTree.value = hideEmptyCategories.value
+    ? buildVisibleCategoryTree(categoryCounts.value)
+    : (wmsStore.itemCategoryTreeList || [])
+}
+function remountCategoryPicker() {
+  categoryPickerEpoch.value += 1
+}
+watch(() => wmsStore.itemCategoryTreeList, () => {
+  if (!hideEmptyCategories.value) syncCategoryPickerTree()
+}, { immediate: true })
 function toggleHideEmptyCategories() {
   hideEmptyCategories.value = !hideEmptyCategories.value
+  syncCategoryPickerTree()
+  remountCategoryPicker()
   if (!hideEmptyCategories.value) return
   const allowed = new Set()
   const walk = nodes => {
@@ -1006,9 +1298,10 @@ function toggleHideEmptyCategories() {
       walk(node.children)
     }
   }
-  walk(categoryTreeVisible.value)
-  if (categoryId.value && !allowed.has(String(categoryId.value))) {
-    categoryId.value = null
+  walk(categoryPickerTree.value)
+  const next = pickedCategoryIds.value.filter(id => allowed.has(String(id)))
+  if (next.length !== pickedCategoryIds.value.length) {
+    categoryIds.value = next
     onCategoryChange()
   }
 }
@@ -1042,7 +1335,7 @@ async function loadBrandCounts(targets) {
   try {
     const response = await warehouseProductFilterCounts({
       warehouseIds: targets.map(room => room.id).join(','),
-      itemCategory: categoryId.value || undefined,
+      itemCategory: categoryQuery(),
       ...soldRangeParams()
     })
     const merged = {}
@@ -1067,6 +1360,15 @@ async function loadBrandCounts(targets) {
       }
     }
     categoryCounts.value = catMerged
+    const scope = categoryPickerScopeOf(targets)
+    if (!hideEmptyCategories.value) {
+      categoryPickerScope = scope
+      syncCategoryPickerTree()
+    } else if (categoryPickerScope !== scope) {
+      categoryPickerScope = scope
+      syncCategoryPickerTree()
+      remountCategoryPicker()
+    }
   } catch (_) {
     brandCounts.value = {}
     categoryCounts.value = {}
@@ -1075,18 +1377,72 @@ async function loadBrandCounts(targets) {
 async function loadCategoryCounts() {
   // 分类件数已随 loadBrandCounts 一起取回，这里不再单独请求。
 }
+async function loadCategorySplit(targets) {
+  if (!targets.length) {
+    categorySplitRows.value = []
+    return
+  }
+  try {
+    const response = await warehouseProductCategorySplit({
+      warehouseIds: targets.map(room => room.id).join(','),
+      itemCategory: categoryQuery(),
+      itemBrand: selectedBrandIds.value.length ? selectedBrandIds.value : undefined,
+      ...soldRangeParams()
+    })
+    categorySplitRows.value = (response?.data || []).map(row => ({
+      warehouseId: row.warehouseId,
+      categoryId: row.categoryId,
+      categoryName: row.categoryName,
+      unstocked: Number(row.unstocked) || 0,
+      stocked: Number(row.stocked) || 0,
+      sold: Number(row.sold) || 0,
+      unstockedAmount: Number(row.unstockedAmount) || 0,
+      stockedAmount: Number(row.stockedAmount) || 0,
+      soldAmount: Number(row.soldAmount) || 0
+    }))
+  } catch (_) {
+    categorySplitRows.value = []
+  }
+}
+async function loadPriceBands(targets) {
+  if (!targets.length) {
+    priceBands.value = []
+    return
+  }
+  try {
+    const response = await warehouseProductPriceBands({
+      warehouseIds: targets.map(room => room.id).join(','),
+      itemCategory: categoryQuery(),
+      itemBrand: selectedBrandIds.value.length ? selectedBrandIds.value : undefined,
+      ...soldRangeParams()
+    })
+    priceBands.value = response?.data || []
+  } catch (_) {
+    priceBands.value = []
+  }
+}
 
 async function loadCategoryBrands() {
   const token = ++categoryBrandToken
-  const id = categoryId.value
-  if (!id) {
+  const ids = pickedCategoryIds.value
+  if (!ids.length) {
     categoryBrandRows.value = null
     return
   }
   try {
-    const res = await listItemBrand({ itemCategory: id })
+    const lists = await Promise.all(ids.map(id => listItemBrand({ itemCategory: id }).then(res => res.data || []).catch(() => [])))
     if (token !== categoryBrandToken) return
-    categoryBrandRows.value = res.data || []
+    const merged = []
+    const seen = new Set()
+    for (const rows of lists) {
+      for (const row of rows) {
+        const key = String(row?.id ?? '')
+        if (!key || seen.has(key)) continue
+        seen.add(key)
+        merged.push(row)
+      }
+    }
+    categoryBrandRows.value = merged
   } catch (_) {
     if (token !== categoryBrandToken) return
     categoryBrandRows.value = []
@@ -1101,11 +1457,13 @@ function findCategoryLabel(id, nodes = wmsStore.itemCategoryTreeList) {
   }
   return ''
 }
-const brandPlaceholder = computed(() => categoryId.value ? (findCategoryLabel(categoryId.value) || t('输入品牌名')) : t('输入品牌名'))
+const brandPlaceholder = computed(() => pickedCategoryIds.value.length
+  ? (pickedCategoryIds.value.map(id => findCategoryLabel(id)).filter(Boolean).join('、') || t('输入品牌名'))
+  : t('输入品牌名'))
 const filterScopeParts = computed(() => {
   const picked = new Set(brandIds.value)
   const brands = brandOptions.value.filter(brand => picked.has(brand.key)).map(brand => brand.name)
-  const category = categoryId.value ? findCategoryLabel(categoryId.value) : ''
+  const category = pickedCategoryIds.value.map(id => findCategoryLabel(id)).filter(Boolean).join('、')
   return {
     category,
     brands,
@@ -1171,7 +1529,7 @@ const liveChip = computed(() => ({
 }))
 const chartScopeMixin = computed(() => (hasRange.value ? [rangeChip.value] : []))
 const brandMixNote = computed(() => {
-  if (categoryId.value || !focusId.value || !brandIds.value.length) return []
+  if (pickedCategoryIds.value.length || !focusId.value || !brandIds.value.length) return []
   const picked = new Set(brandIds.value)
   return brandOptions.value.filter(brand => picked.has(brand.key))
 })
@@ -1190,6 +1548,8 @@ const rooms = ref([])
 const missingNames = ref([])
 const mixEl = ref(null)
 const compareEl = ref(null)
+const mixMeasure = ref('qty')
+const compareMeasure = ref('qty')
 const compareSort = ref('default')
 const compareSortOptions = [
   { id: 'default', label: '默认顺序', hint: '按直播间原来的先后顺序排：Ebay1 到 Ebay4，再 TK1 到 TK3，最后 WN。' },
@@ -1198,10 +1558,19 @@ const compareSortOptions = [
   { id: 'sold', label: '按已售出', hint: '按已售出从多到少排，最多的几间排在最左边。' }
 ]
 const compareSortHint = computed(() => compareSortOptions.find(option => option.id === compareSort.value).hint)
+function compareField(key) {
+  if (compareMeasure.value !== 'amount') return key
+  if (key === 'unstocked') return 'unstockedCost'
+  if (key === 'stocked') return 'stockedCost'
+  if (key === 'sold') return 'soldAmount'
+  return key
+}
 const compareTable = computed(() => {
   if (focusId.value !== 'compare' || compareSort.value === 'default') return []
-  const key = compareSort.value
-  const height = room => Number(room.unstocked || 0) + Number(room.stocked || 0) + Number(room.sold || 0)
+  const key = compareField(compareSort.value)
+  const height = room => statusValue(room, 'unstocked', compareMeasure.value)
+    + statusValue(room, 'stocked', compareMeasure.value)
+    + statusValue(room, 'sold', compareMeasure.value)
   return rooms.value
     .map((room, index) => ({ id: room.id, name: room.name, index, value: Number(room[key]) || 0, height: height(room) }))
     .sort((a, b) => b.value - a.value || b.height - a.height || a.index - b.index)
@@ -1214,18 +1583,19 @@ const compareTableTitle = computed(() => {
 const mixSideRows = computed(() => {
   const rooms = shownRooms.value
   if (!rooms.length) return []
-  const sum = key => rooms.reduce((total, room) => total + (Number(room[key]) || 0), 0)
+  const measure = mixMeasure.value
+  const sum = key => rooms.reduce((total, room) => total + statusValue(room, key, measure), 0)
   const totalsOf = { unstocked: sum('unstocked'), stocked: sum('stocked'), sold: sum('sold') }
   const pct = (value, base) => base > 0 ? `${(value / base * 100).toFixed(1)}%` : '--'
   return rooms
     .map((room, index) => ({ room, index }))
-    .sort((a, b) => (Number(b.room.stocked) || 0) - (Number(a.room.stocked) || 0) || a.index - b.index)
+    .sort((a, b) => statusValue(b.room, 'stocked', measure) - statusValue(a.room, 'stocked', measure) || a.index - b.index)
     .map(({ room }) => ({
       id: room.id,
       name: room.name,
-      unstocked: pct(Number(room.unstocked) || 0, totalsOf.unstocked),
-      stocked: pct(Number(room.stocked) || 0, totalsOf.stocked),
-      sold: pct(Number(room.sold) || 0, totalsOf.sold)
+      unstocked: pct(statusValue(room, 'unstocked', measure), totalsOf.unstocked),
+      stocked: pct(statusValue(room, 'stocked', measure), totalsOf.stocked),
+      sold: pct(statusValue(room, 'sold', measure), totalsOf.sold)
     }))
 })
 const profitPieRows = computed(() => {
@@ -1319,18 +1689,28 @@ const profitHint = computed(() => {
 const profitRulesOpen = ref(false)
 
 const chartNote = computed(() => ({
-  mix: '未入库、已入库、已售出，各占三种状态合计的比例。三件货可能重叠：比如一件已经卖掉的货，也可能同时被算进「已入库」，所以三个比例加起来一定等于 100%，但三张卡片的数字不能互相加总。下方的小饼图按同样的算法拆到每一间。',
-  compare: '每一间一条柱子，未入库、已入库、已售出分别堆叠。三种口径互相独立，柱子的高度只是这三种口径摆在一起对比，不代表这间一共有多少件货。',
+  mix: mixMeasure.value === 'amount'
+    ? '未入库、已入库、已售出按金额占三种状态合计的比例。未入库和已入库用成本价，已售出用售价。三种口径可能重叠，比例加起来是 100%，但和上面 8 张卡片不能互相加总。右边分类图和下方子仓库图都跟这个数量/金额开关走。'
+    : '未入库、已入库、已售出，各占三种状态合计的比例。三件货可能重叠：比如一件已经卖掉的货，也可能同时被算进「已入库」，所以三个比例加起来一定等于 100%，但三张卡片的数字不能互相加总。下方的小饼图按同样的算法拆到每一间。可用右上角切换成按金额。',
+  compare: compareMeasure.value === 'amount'
+    ? '每一间一条柱子，未入库金额、已入库金额、已售出金额分别堆叠。未入库和已入库用成本，已售出用售价。柱子高度只是三种金额摆在一起对比，不代表这间一共有多少钱。'
+    : '每一间一条柱子，未入库、已入库、已售出分别堆叠。三种口径互相独立，柱子的高度只是这三种口径摆在一起对比，不代表这间一共有多少件货。可用右上角切换成按金额。',
   rank: '按已售出件数从多到少排序。已售出指已完成销售的出库，和上面「已售出排名」的口径一致。',
   rateRank: hasRange.value
     ? `${t('统计区间')} ${rangeLabel.value} ${t('内：售罄率 = 区间已售出 ÷（区间已售出 + 当前已入库）。区间只作用于已售出，已入库仍是现在的库存，所以这个比例是区间口径，和整页其他数字不能直接比。')}`
     : '售罄率 = 已售出 ÷（已入库 + 已售出）。按这个比例从高到低排序。已入库或已售出都为 0 的直播间，比例按 0 排在最后。右侧饼图把这些售罄率相加作为分母，看每一间占的比重。',
-  cost: '成本 = 成本价 × 件数，只统计「已入库」这一项。成本价没填的货不计入。它表示这间里还压着多少钱的货，不是利润。'
+  cost: '成本 = 成本价 × 件数，只统计「已入库」这一项。成本价没填的货不计入。它表示这间里还压着多少钱的货，不是利润。',
+  price: '按售价（没有售价时用成本价）把货分到四个价位。柱子是未入库、已入库、已售出件数，三种口径互相独立，不能加总。'
 }))
 const splitUnstockedEl = ref(null)
 const splitStockedEl = ref(null)
 const splitSoldEl = ref(null)
+const mixCategoryEl = ref(null)
+const priceEl = ref(null)
 const brandSplit = ref([])
+const roomBrandSplit = ref([])
+const categorySplitRows = ref([])
+const priceBands = ref([])
 const splitLoading = ref(false)
 let splitToken = 0
 const SPLIT_COLORS = ['#2f6fe0', '#1298b0', '#e989c8', '#7a5bd0', '#f08a24', '#1b9a5a', '#5c86f6', '#d46eae', '#8eaddf', '#3ed6e6', '#f6b4d8', '#6aa4ff']
@@ -1383,8 +1763,16 @@ const totals = computed(() => shownRooms.value.reduce((sum, room) => ({
   sold: sum.sold + room.sold
 }), { unstocked: 0, stocked: 0, sold: 0 }))
 const totalSoldProfit = computed(() => shownRooms.value.reduce((sum, room) => sum + (Number(room.soldProfit) || 0), 0))
+const totalUnstockedCost = computed(() => shownRooms.value.reduce((sum, room) => sum + (Number(room.unstockedCost) || 0), 0))
+const totalStockedCost = computed(() => shownRooms.value.reduce((sum, room) => sum + (Number(room.stockedCost) || 0), 0))
+const totalSoldCost = computed(() => shownRooms.value.reduce((sum, room) => sum + (Number(room.soldCost) || 0), 0))
+const totalSoldAmount = computed(() => shownRooms.value.reduce((sum, room) => sum + (Number(room.soldAmount) || 0), 0))
+const totalCostVisible = computed(() => shownRooms.value.some(room => room.costVisible))
 const totalPricesVisible = computed(() => shownRooms.value.some(room => room.pricesVisible))
+const amountModeReady = computed(() => totalCostVisible.value && totalPricesVisible.value)
 const soldProfitText = computed(() => totalPricesVisible.value ? moneyText(totalSoldProfit.value) : '--')
+const costText = value => (totalCostVisible.value ? moneyText(value) : '--')
+const saleText = value => (totalPricesVisible.value ? moneyText(value) : '--')
 
 const PLACE = {
   item: { name: '商品管理', to: '/basic/item' },
@@ -1449,6 +1837,48 @@ const metricCards = computed(() => [
       ] }
     ],
     note: '当前账号没有查看价格的权限时，此卡不显示金额。利润按当前商品资料中的售价与成本价计算，商品改价后重新进入本页即会变化。'
+  },
+  {
+    key: 'unstockedAmount', title: '未入库金额', icon: Wallet, value: costText(totalUnstockedCost.value),
+    brief: '已归属本直播间、但系统中尚无库存记录的待入库商品，按成本价合计',
+    lines: [
+      { label: '统计口径', parts: [{ text: '与「未入库」件数同一批货。金额 = 预计件数 × 商品管理成本价。成本价没填的货不计入。' }] },
+      { label: '数据来源', parts: [{ text: '成本价取自' }, PLACE.item, { text: '；归属与件数口径与上方「未入库」卡片相同。' }] }
+    ]
+  },
+  {
+    key: 'stockedAmount', title: '已入库金额', icon: Coin, value: costText(totalStockedCost.value),
+    brief: '本直播间当前在库商品按成本价合计',
+    lines: [
+      { label: '统计口径', parts: [{ text: '与「已入库」件数同一批货。金额 = 在库数量 × 商品管理成本价。成本价没填的货不计入。它表示这间里还压着多少钱的货。' }] },
+      { label: '数据来源', parts: [{ text: '取自' }, PLACE.inventory, { text: '中该直播间当前库存，以及' }, PLACE.item, { text: '中的成本价。' }] }
+    ]
+  },
+  {
+    key: 'soldAmount', title: '已售出金额', icon: Ticket, value: saleText(totalSoldAmount.value),
+    brief: hasRange.value
+      ? `${t('统计区间')} ${rangeLabel.value} ${t('内，已完成销售出库的商品按售价合计')}`
+      : '已完成销售出库的商品按售价合计',
+    lines: [
+      { label: '统计口径', parts: [
+        { text: '与「已售出」件数同一批货。金额 = 出库数量 × 商品管理销售价。售价没填的货不计入。' },
+        ...(hasRange.value ? [{ text: ` ${t('已选择统计区间')} ${rangeLabel.value}${t('，只统计该区间内完成的出库。')}` }] : [])
+      ] },
+      { label: '数据来源', parts: [{ text: '售价取自' }, PLACE.item, { text: '；出库数量取自左侧菜单' }, PLACE.ops, { text: '下的' }, PLACE.shipment, { text: '。' }] }
+    ]
+  },
+  {
+    key: 'soldCost', title: '已售出成本', icon: Money, value: costText(totalSoldCost.value),
+    brief: hasRange.value
+      ? `${t('统计区间')} ${rangeLabel.value} ${t('内，已完成销售出库的商品按成本价合计')}`
+      : '已完成销售出库的商品按成本价合计',
+    lines: [
+      { label: '统计口径', parts: [
+        { text: '与「已售出」件数同一批货。金额 = 出库数量 × 商品管理成本价。成本价没填的货不计入。' },
+        ...(hasRange.value ? [{ text: ` ${t('已选择统计区间')} ${rangeLabel.value}${t('，只统计该区间内完成的出库。')}` }] : [])
+      ] },
+      { label: '数据来源', parts: [{ text: '成本价取自' }, PLACE.item, { text: '；出库数量取自左侧菜单' }, PLACE.ops, { text: '下的' }, PLACE.shipment, { text: '。' }] }
+    ]
   }
 ])
 const activeMetric = computed(() => metricCards.value.find(card => card.key === explainKey.value))
@@ -1469,16 +1899,26 @@ function focusLabel(id) {
   return t(focusId.value === id ? '点击收回' : '点击放大')
 }
 function focusChart(id) {
-  focusId.value = focusId.value === id ? '' : id
+  const next = focusId.value === id ? '' : id
+  focusId.value = next
+  if (next !== 'mix') enlargedRoomId.value = ''
 }
-function pickRoom(id) {
-  if (roomIds.value.includes(id)) roomIds.value = roomIds.value.filter(item => item !== id)
-  else roomIds.value = [...roomIds.value, id]
+const enlargedRoomId = ref('')
+const enlargedRoom = computed(() => shownRooms.value.find(room => room.id === enlargedRoomId.value) || null)
+const roomFocusStatusEl = ref(null)
+const roomFocusBrandEl = ref(null)
+function enlargeRoom(id) {
+  enlargedRoomId.value = enlargedRoomId.value === id ? '' : id
+}
+function syncEnlargedRoom() {
+  if (!enlargedRoomId.value) return
+  if (!shownRooms.value.some(room => room.id === enlargedRoomId.value)) enlargedRoomId.value = ''
 }
 function resetAll() {
   roomIds.value = []
   soldRange.value = []
-  categoryId.value = null
+  categoryMode.value = 'all'
+  categoryIds.value = []
   brandIds.value = []
   categoryBrandRows.value = null
   focusId.value = ''
@@ -1488,32 +1928,55 @@ function resetAll() {
   profitMode.value = 'sold'
   profitSortBy.value = 'soldProfit'
   profitRulesOpen.value = false
+  mixMeasure.value = 'qty'
+  compareMeasure.value = 'qty'
+  enlargedRoomId.value = ''
   orient.value = { rank: 'h', rateRank: 'h', profit: 'h', cost: 'h' }
   load()
 }
+const brandPieEls = new Map()
 function setPieEl(id, el) {
   if (el) pieEls.set(id, el)
   else pieEls.delete(id)
 }
-function slices(room) {
+function setBrandPieEl(id, el) {
+  if (el) brandPieEls.set(id, el)
+  else brandPieEls.delete(id)
+}
+function statusValue(room, key, measure = mixMeasure.value) {
+  if (measure === 'amount') {
+    if (key === 'unstocked') return Number(room.unstockedCost) || 0
+    if (key === 'stocked') return Number(room.stockedCost) || 0
+    return Number(room.soldAmount) || 0
+  }
+  return Number(room[key]) || 0
+}
+function roomStatusText(room, key) {
+  return mixMeasure.value === 'amount' ? moneyText(statusValue(room, key, 'amount')) : formatQty(statusValue(room, key, 'qty'))
+}
+function slices(room, measure = mixMeasure.value) {
   return [
-    { name: t('未入库'), value: room.unstocked, itemStyle: { color: paint('unstocked') } },
-    { name: t('已入库'), value: room.stocked, itemStyle: { color: paint('stocked') } },
-    { name: t('已售出'), value: room.sold, itemStyle: { color: paint('sold') } }
+    { name: t('未入库'), value: statusValue(room, 'unstocked', measure), itemStyle: { color: paint('unstocked') } },
+    { name: t('已入库'), value: statusValue(room, 'stocked', measure), itemStyle: { color: paint('stocked') } },
+    { name: t('已售出'), value: statusValue(room, 'sold', measure), itemStyle: { color: paint('sold') } }
   ]
 }
-function pieOption(room, compact) {
-  const empty = room.unstocked + room.stocked + room.sold <= 0
+function pieOption(room, compact, measure = mixMeasure.value) {
+  const data = slices(room, measure)
+  const empty = data.every(item => Number(item.value) <= 0)
+  const format = measure === 'amount' ? moneyText : formatQty
   return {
-    tooltip: { trigger: 'item' },
-    graphic: empty ? [{ type: 'text', left: 'center', top: 'middle', style: { text: t('暂无数量'), fill: '#98a2b3', fontSize: 12 } }] : [],
+    tooltip: { trigger: 'item', formatter: params => `${params.name}<br/>${format(params.value)} · ${params.percent}%` },
+    graphic: empty ? [{ type: 'text', left: 'center', top: 'middle', style: { text: t(measure === 'amount' ? '暂无金额' : '暂无数量'), fill: '#98a2b3', fontSize: 12 } }] : [],
     series: [{
       type: 'pie',
+      selectedMode: false,
+      legendHoverLink: false,
       center: compact ? ['50%', '52%'] : ['50%', '58%'],
       radius: compact ? ['46%', '72%'] : ['38%', '60%'],
       itemStyle: { borderColor: '#fff', borderWidth: compact ? 2 : 3 },
       label: { show: !compact && !empty, formatter: '{b}\n{d}%' },
-      data: empty ? [] : slices(room)
+      data: empty ? [] : data
     }]
   }
 }
@@ -1637,83 +2100,130 @@ function splitPie(rows, options = {}) {
     legend: compact
       ? {
           type: 'scroll', bottom: 0, itemWidth: 8, itemHeight: 8, itemGap: 6,
+          selectedMode: false,
           textStyle: { fontSize: 11 }, pageIconSize: 8, pageTextStyle: { fontSize: 10 }
         }
-      : { type: 'scroll', bottom: 0 },
+      : { type: 'scroll', bottom: 0, selectedMode: false },
     graphic: data.length ? [] : [{ type: 'text', left: 'center', top: 'middle', style: { text: t('暂无数量'), fill: '#98a2b3', fontSize: 12 } }],
     series: [{
       type: 'pie',
-      radius: ['34%', '52%'],
-      center: ['50%', '44%'],
-      label: { show: data.length > 0, formatter: '{b}\n{d}%', fontSize: 11, lineHeight: 14 },
-      labelLine: { show: data.length > 0, length: 8, length2: 8 },
+      selectedMode: false,
+      legendHoverLink: false,
+      radius: compact ? ['38%', '62%'] : ['34%', '52%'],
+      center: compact ? ['50%', '42%'] : ['50%', '44%'],
+      label: { show: !compact && data.length > 0, formatter: '{b}\n{d}%', fontSize: 11, lineHeight: 14 },
+      labelLine: { show: !compact && data.length > 0, length: 8, length2: 8 },
       itemStyle: { borderColor: '#fff', borderWidth: 2 },
       data
     }]
   }
 }
 function renderSplits() {
-  keep(null, splitUnstockedEl.value)?.setOption(splitPie(brandSplit.value.map(row => ({ name: row.name, value: row.unstocked }))), true)
-  keep(null, splitStockedEl.value)?.setOption(splitPie(brandSplit.value.map(row => ({ name: row.name, value: row.stocked }))), true)
-  keep(null, splitSoldEl.value)?.setOption(splitPie(brandSplit.value.map(row => ({ name: row.name, value: row.sold }))), true)
+  const amount = mixMeasure.value === 'amount'
+  const pick = (row, qtyKey, amountKey) => amount ? (Number(row[amountKey]) || 0) : (Number(row[qtyKey]) || 0)
+  const format = amount ? moneyText : formatQty
+  keep(null, splitUnstockedEl.value)?.setOption(splitPie(brandSplit.value.map(row => ({ name: row.name, value: pick(row, 'unstocked', 'unstockedAmount') })), { format }), true)
+  keep(null, splitStockedEl.value)?.setOption(splitPie(brandSplit.value.map(row => ({ name: row.name, value: pick(row, 'stocked', 'stockedAmount') })), { format }), true)
+  keep(null, splitSoldEl.value)?.setOption(splitPie(brandSplit.value.map(row => ({ name: row.name, value: pick(row, 'sold', 'soldAmount') })), { format }), true)
 }
 async function loadBrandSplit() {
   const token = ++splitToken
   const targets = shownRooms.value
-  if (!categoryId.value || !targets.length) {
+  if (!singleCategory.value || !targets.length) {
     brandSplit.value = []
+    roomBrandSplit.value = []
     return
   }
   splitLoading.value = true
   try {
     const response = await warehouseProductBrandSplit({
       warehouseIds: targets.map(room => room.id).join(','),
-      itemCategory: categoryId.value,
+      byWarehouse: true,
+      itemCategory: categoryQuery(),
       itemBrand: selectedBrandIds.value.length ? selectedBrandIds.value : undefined,
       ...soldRangeParams()
     })
     if (token !== splitToken) return
-    brandSplit.value = (response?.data || []).map(row => ({
+    const rows = (response?.data || []).map(row => ({
+      warehouseId: row.warehouseId,
       name: row.brandName,
       unstocked: Number(row.unstocked) || 0,
       stocked: Number(row.stocked) || 0,
-      sold: Number(row.sold) || 0
+      sold: Number(row.sold) || 0,
+      unstockedAmount: Number(row.unstockedAmount) || 0,
+      stockedAmount: Number(row.stockedAmount) || 0,
+      soldAmount: Number(row.soldAmount) || 0
     }))
+    roomBrandSplit.value = rows
+    const merged = new Map()
+    for (const row of rows) {
+      const key = String(row.name || '').toLowerCase()
+      const item = merged.get(key) || { name: row.name, unstocked: 0, stocked: 0, sold: 0, unstockedAmount: 0, stockedAmount: 0, soldAmount: 0 }
+      item.unstocked += row.unstocked
+      item.stocked += row.stocked
+      item.sold += row.sold
+      item.unstockedAmount += row.unstockedAmount
+      item.stockedAmount += row.stockedAmount
+      item.soldAmount += row.soldAmount
+      merged.set(key, item)
+    }
+    brandSplit.value = [...merged.values()]
     await nextTick()
     renderSplits()
   } catch (_) {
-    if (token === splitToken) brandSplit.value = []
+    if (token === splitToken) {
+      brandSplit.value = []
+      roomBrandSplit.value = []
+    }
   } finally {
     if (token === splitToken) splitLoading.value = false
   }
 }
 function render() {
-  const current = totals.value
-  keep(null, mixEl.value)?.setOption(pieOption(current, false), true)
+  if (mixMeasure.value === 'amount' && !amountModeReady.value) {
+    emptyChart(mixEl.value, t('没有价格权限'))
+  } else {
+    keep(null, mixEl.value)?.setOption(pieOption({
+      unstockedCost: totalUnstockedCost.value,
+      stockedCost: totalStockedCost.value,
+      soldAmount: totalSoldAmount.value,
+      unstocked: totals.value.unstocked,
+      stocked: totals.value.stocked,
+      sold: totals.value.sold
+    }, false, mixMeasure.value), true)
+  }
+  const compareKey = compareField(compareSort.value)
   const compareOrdered = compareSort.value === 'default'
     ? shownRooms.value
     : [...shownRooms.value]
       .map((room, index) => {
-        const height = Number(room.unstocked || 0) + Number(room.stocked || 0) + Number(room.sold || 0)
+        const height = statusValue(room, 'unstocked', compareMeasure.value)
+          + statusValue(room, 'stocked', compareMeasure.value)
+          + statusValue(room, 'sold', compareMeasure.value)
         return { room, index, height }
       })
-      .sort((a, b) => (Number(b.room[compareSort.value]) || 0) - (Number(a.room[compareSort.value]) || 0)
+      .sort((a, b) => (Number(b.room[compareKey]) || 0) - (Number(a.room[compareKey]) || 0)
         || b.height - a.height
         || a.index - b.index)
       .map(item => item.room)
-  keep(null, compareEl.value)?.setOption({
-    tooltip: { trigger: 'axis' },
-    legend: { data: [t('未入库'), t('已入库'), t('已售出')], top: 12 },
-    grid: { left: 48, right: 16, top: 52, bottom: 24 },
-    xAxis: { type: 'category', data: compareOrdered.map(room => room.name) },
-    yAxis: { type: 'value' },
-    series: ['unstocked', 'stocked', 'sold'].map(key => ({
-      name: t(key === 'unstocked' ? '未入库' : key === 'stocked' ? '已入库' : '已售出'),
-      type: 'bar', stack: 'rooms', data: compareOrdered.map(room => room[key]),
-      markLine: key === 'unstocked' ? axisLineAtZero(true) : undefined,
-      itemStyle: { color: paint(key), borderRadius: 0 }
-    }))
-  }, true)
+  if (compareMeasure.value === 'amount' && !amountModeReady.value) {
+    emptyChart(compareEl.value, t('没有价格权限'))
+  } else {
+    const compareFormat = compareMeasure.value === 'amount' ? moneyText : formatQty
+    keep(null, compareEl.value)?.setOption({
+      tooltip: { trigger: 'axis', valueFormatter: value => compareFormat(value) },
+      legend: { data: [t('未入库'), t('已入库'), t('已售出')], top: 12, selectedMode: false },
+      grid: { left: 48, right: 16, top: 52, bottom: 24 },
+      xAxis: { type: 'category', data: compareOrdered.map(room => room.name) },
+      yAxis: { type: 'value' },
+      series: ['unstocked', 'stocked', 'sold'].map(key => ({
+        name: t(key === 'unstocked' ? '未入库' : key === 'stocked' ? '已入库' : '已售出'),
+        type: 'bar', stack: 'rooms', data: compareOrdered.map(room => statusValue(room, key, compareMeasure.value)),
+        markLine: key === 'unstocked' ? axisLineAtZero(true) : undefined,
+        itemStyle: { color: paint(key), borderRadius: 0 }
+      }))
+    }, true)
+  }
   const ranked = [...shownRooms.value].sort((a, b) => b.sold - a.sold)
   rankBar(rankEl.value, ranked.map(room => ({ name: room.name, value: room.sold })), ['#6AA4FF', '#5C9BFF', '#F3A8D0'], value => formatQty(value), orient.value.rank === 'v')
   const rated = [...shownRooms.value].sort((a, b) => (sellRate(b) || -1) - (sellRate(a) || -1))
@@ -1725,7 +2235,56 @@ function render() {
     const costed = [...shownRooms.value].sort((a, b) => (b.stockedCost || 0) - (a.stockedCost || 0))
     rankBar(costEl.value, costed.map(room => ({ name: room.name, value: room.stockedCost || 0 })), ['#A9C6FF', '#5C9BFF', '#2459C0'], moneyText, orient.value.cost === 'v')
   }
-  if (focusId.value === 'mix') shownRooms.value.forEach(room => keep(null, pieEls.get(room.id))?.setOption(pieOption(room, true), true))
+  if (focusId.value === 'mix') {
+    shownRooms.value.forEach(room => {
+      const el = pieEls.get(room.id)
+      if (el) keep(null, el)?.setOption(pieOption(room, true, mixMeasure.value), true)
+      if (singleCategory.value) {
+        const brandEl = brandPieEls.get(room.id)
+        if (brandEl) {
+          keep(null, brandEl)?.setOption(splitPie(roomBrandRows(room.id), {
+            compact: true,
+            format: mixMeasure.value === 'amount' ? moneyText : formatQty
+          }), true)
+        }
+      }
+    })
+    if (showMixCategoryPie.value) {
+      keep(null, mixCategoryEl.value)?.setOption(splitPie(mixCategoryRows.value, {
+        format: mixMeasure.value === 'amount' ? moneyText : formatQty
+      }), true)
+    }
+    if (enlargedRoom.value) {
+      keep(null, roomFocusStatusEl.value)?.setOption(pieOption(enlargedRoom.value, false, mixMeasure.value), true)
+      if (singleCategory.value) {
+        keep(null, roomFocusBrandEl.value)?.setOption(splitPie(roomBrandRows(enlargedRoom.value.id), {
+          format: mixMeasure.value === 'amount' ? moneyText : formatQty
+        }), true)
+      }
+    } else if (singleCategory.value) {
+      renderSplits()
+    }
+  }
+  const PRICE_BANDS = [
+    { id: 'lt1000', label: t('$1,000 以下') },
+    { id: '1000_2000', label: t('$1,000 – $2,000') },
+    { id: '2000_5000', label: t('$2,000 – $5,000') },
+    { id: 'gte5000', label: t('$5,000 及以上') }
+  ]
+  const priceMap = new Map((priceBands.value || []).map(row => [row.band, row]))
+  keep(null, priceEl.value)?.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { data: [t('未入库'), t('已入库'), t('已售出')], top: 12, selectedMode: false },
+    grid: { left: 48, right: 16, top: 52, bottom: 24 },
+    xAxis: { type: 'category', data: PRICE_BANDS.map(band => band.label) },
+    yAxis: { type: 'value' },
+    series: ['unstocked', 'stocked', 'sold'].map(key => ({
+      name: t(key === 'unstocked' ? '未入库' : key === 'stocked' ? '已入库' : '已售出'),
+      type: 'bar',
+      data: PRICE_BANDS.map(band => Number(priceMap.get(band.id)?.[key]) || 0),
+      itemStyle: { color: paint(key), borderRadius: 0 }
+    }))
+  }, true)
   // 三张按直播间的饼图：8 间全画不合并，统一用固定配色
   if (rankPieRows.value.length) {
     keep(null, rankPieEl.value)?.setOption(splitPie(rankPieRows.value, { all: true, color: name => roomColor(name) }), true)
@@ -1793,7 +2352,7 @@ function renderProfit(mode) {
         return [`${list[0]?.name || ''}`, ...lines].join('<br/>')
       }
     },
-    legend: keys.length > 1 ? { top: 8, data: keys.map(key => names[key]) } : undefined,
+    legend: keys.length > 1 ? { top: 8, data: keys.map(key => names[key]), selectedMode: false } : undefined,
     grid: vertical
       ? { left: 56, right: 20, top: keys.length > 1 ? 48 : 28, bottom: 48 }
       : { left: 72, right: 24, top: keys.length > 1 ? 42 : 28, bottom: 24 },
@@ -1837,7 +2396,7 @@ async function load() {
     const ids = found.map(node => node.id)
     const snapshotResponse = await warehouseProductRoomSnapshots({
       warehouseIds: ids.join(','),
-      itemCategory: categoryId.value || undefined,
+      itemCategory: categoryQuery(),
       itemBrand: selectedBrandIds.value,
       ...soldRangeParams()
     })
@@ -1864,14 +2423,21 @@ async function load() {
         soldCost: amount(snap.soldCost),
         unstockedProfit: amount(snap.unstockedProfit),
         stockedProfit: amount(snap.stockedProfit),
-        soldProfit: amount(snap.soldProfit)
+        soldProfit: amount(snap.soldProfit),
+        soldAmount: amount(snap.soldAmount)
       }
     })
     rooms.value = summaries
     const available = new Set(summaries.map(room => room.id))
     if (roomIds.value.length) roomIds.value = roomIds.value.filter(id => available.has(id))
+    syncEnlargedRoom()
     const targets = roomIds.value.length ? summaries.filter(room => roomIds.value.includes(room.id)) : summaries
-    await loadBrandCounts(targets)
+    await Promise.all([
+      loadBrandCounts(targets),
+      loadCategorySplit(targets),
+      loadPriceBands(targets),
+      singleCategory.value ? loadBrandSplit() : Promise.resolve()
+    ])
     // 明细表在页面底部，滚动到附近再加载，首屏不占用查询时间
     if (detailVisible.value) await loadDetails()
     else detailPending.value = true
@@ -1885,12 +2451,14 @@ async function load() {
     loading.value = false
   }
 }
+let categoryChangeTimer = 0
 async function onCategoryChange() {
   await loadCategoryBrands()
   const keys = new Set(brandOptions.value.map(brand => brand.key))
   const next = brandIds.value.filter(key => keys.has(key))
   if (next.length !== brandIds.value.length) brandIds.value = next
-  load()
+  window.clearTimeout(categoryChangeTimer)
+  categoryChangeTimer = window.setTimeout(() => { load() }, 220)
 }
 function onResize() { charts.forEach(chart => chart.resize()) }
 
@@ -1898,11 +2466,20 @@ watch(profitMode, async () => { await nextTick(); render() })
 watch(profitView, async () => { await nextTick(); render() })
 watch(profitSortBy, async () => { await nextTick(); render() })
 watch(compareSort, async () => { await nextTick(); render() })
-watch(orient, async () => { await nextTick(); render() }, { deep: true })
-watch([roomIds, focusId, categoryId, brandIds], async () => {
+watch(mixMeasure, async () => { await nextTick(); render(); renderSplits() })
+watch(enlargedRoomId, async () => {
   await nextTick()
   render()
-  if (focusId.value === 'mix' && categoryId.value) await loadBrandSplit()
+  await nextTick()
+  if (!enlargedRoomId.value && singleCategory.value) renderSplits()
+})
+watch(compareMeasure, async () => { await nextTick(); render() })
+watch(orient, async () => { await nextTick(); render() }, { deep: true })
+watch([roomIds, focusId, categoryIds, brandIds], async () => {
+  syncEnlargedRoom()
+  await nextTick()
+  render()
+  if (focusId.value === 'mix' && singleCategory.value) await loadBrandSplit()
   else splitToken += 1
 }, { deep: true })
 const lastSyncAt = ref('')
@@ -1928,7 +2505,7 @@ async function refreshNow() {
 }
 onMounted(async () => {
   window.addEventListener('resize', onResize)
-  if (categoryId.value) await loadCategoryBrands()
+  if (pickedCategoryIds.value.length) await loadCategoryBrands()
   await load()
   stampSync()
   observeDetailBlock()
@@ -1939,6 +2516,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize)
   if (autoSyncTimer) window.clearInterval(autoSyncTimer)
+  if (categoryChangeTimer) window.clearTimeout(categoryChangeTimer)
   if (detailObserver) detailObserver.disconnect()
   charts.forEach(chart => chart.dispose())
 })
@@ -1946,7 +2524,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .live-rooms { display: flex; flex-direction: column; gap: 16px; }
-.live-rooms :deep(.el-card) { border: 1px solid #ebeef5; border-radius: 4px; box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1); }
+.live-rooms :deep(.el-card) { overflow: visible; border: 1px solid #ebeef5; border-radius: 4px; box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1); }
 .live-rooms__head, .room header, .chart header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .live-rooms__head { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid #eef2f6; }
 .live-rooms__actions { display: inline-flex; align-items: center; gap: 8px; flex: none; }
@@ -1974,10 +2552,17 @@ onBeforeUnmount(() => {
 .live-rooms__filters {
   display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px;
   padding: 14px 16px; background: #f7f9fc; border-radius: 10px;
+  overflow: visible;
 }
-.live-rooms__filters > label { flex: 0 0 260px; max-width: 260px; }
-.live-rooms__filters > label.is-range { flex: 0 1 420px; max-width: 420px; }
-.live-rooms__filters label {
+.live-rooms__filters > .filter-field { flex: 0 0 220px; max-width: 220px; }
+.live-rooms__filters > .filter-field.is-category { flex: 0 0 220px; max-width: 220px; }
+.live-rooms__filters > .filter-field.is-category.has-tree { flex: 1 1 420px; min-width: 360px; max-width: 480px; }
+.filter-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; align-items: center; }
+.is-category.has-tree .filter-pair { grid-template-columns: 148px minmax(0, 1fr); }
+.filter-pair :deep(.el-select),
+.filter-pair :deep(.el-tree-select) { width: 100%; min-width: 0; }
+.live-rooms__filters > .filter-field.is-range { flex: 0 1 360px; max-width: 380px; }
+.live-rooms__filters .filter-field {
   display: grid; grid-template-rows: 26px auto; row-gap: 6px;
   min-width: 0; color: #667085; font-size: 13px;
 }
@@ -1991,18 +2576,24 @@ onBeforeUnmount(() => {
 }
 .filter-switch.is-on { border-color: #2f6fe0; background: #eef4ff; color: #2f6fe0; font-weight: 600; }
 .filter-range :deep(.el-date-editor) { width: 100%; min-width: 0; }
-.live-rooms__filters label:nth-child(4) { grid-column: auto; }
+.live-rooms__filters .filter-field:nth-child(4) { grid-column: auto; }
 .filter-name { display: inline-flex; align-items: center; gap: 4px; width: fit-content; cursor: help; }
 .filter-tip {
   width: 14px; height: 14px; border-radius: 50%; border: 1px solid #c5d0e0; color: #7b8798;
   font-size: 10px; font-style: normal; line-height: 12px; text-align: center;
 }
 .live-rooms__filters :deep(.el-select) { width: 100%; min-width: 0; }
-.live-rooms__filters :deep(.el-select__input) { min-width: 72px; flex: 1; }
+.live-rooms__filters :deep(.el-tree-select) { width: 100%; min-width: 0; }
+.live-rooms__filters :deep(.el-select .el-input),
+.live-rooms__filters :deep(.el-tree-select .el-input) { height: 32px; }
+.live-rooms__filters :deep(.el-select .el-input__wrapper),
+.live-rooms__filters :deep(.el-tree-select .el-input__wrapper) { height: 32px; }
+.live-rooms__filters :deep(.el-select__input) { min-width: 48px; flex: 1; }
 .brand-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .brand-option__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand-option__count { flex: none; color: #98a2b3; font-size: 12px; }
-.live-rooms__filters :deep(.el-select__tags) { flex-wrap: nowrap; align-items: center; max-width: 100%; }
+.live-rooms__filters :deep(.el-select__tags) { flex-wrap: nowrap; align-items: center; max-width: calc(100% - 28px); pointer-events: none; }
+.live-rooms__filters :deep(.el-select__tags .el-tag__close) { pointer-events: auto; }
 .live-rooms__filters :deep(.el-select__tags > span) { min-width: 0; max-width: 100%; display: flex; align-items: center; overflow: hidden; }
 .live-rooms__filters :deep(.el-select__tags > span > .el-tag) { min-width: 0; max-width: 100%; }
 .live-rooms__filters :deep(.el-select__tags .el-tag) { justify-content: flex-start; overflow: hidden; padding: 0 6px; max-width: 100%; }
@@ -2015,11 +2606,11 @@ onBeforeUnmount(() => {
 }
 .live-rooms__filters :deep(.el-input__inner),
 .live-rooms__filters :deep(.el-select__placeholder) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .metric {
   position: relative;
-  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
-  min-height: 176px; padding: 16px 16px 14px 18px; text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  min-height: 132px; padding: 12px 14px 10px 16px; text-align: left; cursor: pointer;
   font: inherit; color: inherit;
   border: 1px solid #e7eef8; border-left-width: 4px; border-radius: 16px;
   box-shadow: 0 10px 24px rgba(47, 90, 160, 0.06);
@@ -2030,10 +2621,18 @@ onBeforeUnmount(() => {
 .metric.is-stocked { border-left-color: #2f6fe0; background: linear-gradient(160deg, #f3f7ff, #fff 58%, #fbfdff); }
 .metric.is-sold { border-left-color: #e989c8; background: linear-gradient(160deg, #fef6fb, #fff 58%, #fffbfd); }
 .metric.is-soldProfit { border-left-color: #8eaddf; background: linear-gradient(160deg, #f7f9ff, #fff 58%, #fff7fb); }
+.metric.is-unstockedAmount { border-left-color: #1298b0; background: linear-gradient(160deg, #f2fdfe, #fff 58%, #fbfeff); }
+.metric.is-stockedAmount { border-left-color: #2f6fe0; background: linear-gradient(160deg, #f3f7ff, #fff 58%, #fbfdff); }
+.metric.is-soldAmount { border-left-color: #e989c8; background: linear-gradient(160deg, #fef6fb, #fff 58%, #fffbfd); }
+.metric.is-soldCost { border-left-color: #8eaddf; background: linear-gradient(160deg, #f7f9ff, #fff 58%, #fff7fb); }
 .metric.is-unstocked.is-on { background: #f3fcfd; box-shadow: 0 0 0 2px #1298b0, 0 14px 28px rgba(18, 152, 176, 0.18); }
 .metric.is-stocked.is-on { background: #f3f7ff; box-shadow: 0 0 0 2px #2f6fe0, 0 14px 28px rgba(47, 111, 224, 0.18); }
 .metric.is-sold.is-on { background: #fff5fa; box-shadow: 0 0 0 2px #e989c8, 0 14px 28px rgba(233, 137, 200, 0.22); }
 .metric.is-soldProfit.is-on { background: linear-gradient(160deg, #f7f9ff, #fff 58%, #fff7fb); box-shadow: 0 0 0 2px #7aa0e0, 0 14px 28px rgba(90, 130, 210, 0.18); }
+.metric.is-unstockedAmount.is-on { background: #f3fcfd; box-shadow: 0 0 0 2px #1298b0, 0 14px 28px rgba(18, 152, 176, 0.18); }
+.metric.is-stockedAmount.is-on { background: #f3f7ff; box-shadow: 0 0 0 2px #2f6fe0, 0 14px 28px rgba(47, 111, 224, 0.18); }
+.metric.is-soldAmount.is-on { background: #fff5fa; box-shadow: 0 0 0 2px #e989c8, 0 14px 28px rgba(233, 137, 200, 0.22); }
+.metric.is-soldCost.is-on { background: linear-gradient(160deg, #f7f9ff, #fff 58%, #fff7fb); box-shadow: 0 0 0 2px #7aa0e0, 0 14px 28px rgba(90, 130, 210, 0.18); }
 .metric__watching {
   position: absolute; top: 12px; right: 12px;
   padding: 2px 8px; border-radius: 999px; color: #fff; font-size: 12px; font-weight: 700;
@@ -2042,6 +2641,10 @@ onBeforeUnmount(() => {
 .metric.is-stocked .metric__watching { background: #2f6fe0; }
 .metric.is-sold .metric__watching { background: #d46eae; }
 .metric.is-soldProfit .metric__watching { background: #5c86f6; }
+.metric.is-unstockedAmount .metric__watching { background: #1298b0; }
+.metric.is-stockedAmount .metric__watching { background: #2f6fe0; }
+.metric.is-soldAmount .metric__watching { background: #d46eae; }
+.metric.is-soldCost .metric__watching { background: #5c86f6; }
 .metric__top {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 12px 4px 8px; border-radius: 999px;
@@ -2052,26 +2655,45 @@ onBeforeUnmount(() => {
 .metric.is-stocked .metric__top { color: #245dcc; background: #eaf1ff; }
 .metric.is-sold .metric__top { color: #c45b96; background: #fdeef6; }
 .metric.is-soldProfit .metric__top { color: #3d62b5; background: #eef3ff; }
-.metric strong { font-size: 32px; line-height: 1.1; }
+.metric.is-unstockedAmount .metric__top { color: #0e7f96; background: #e7f8fb; }
+.metric.is-stockedAmount .metric__top { color: #245dcc; background: #eaf1ff; }
+.metric.is-soldAmount .metric__top { color: #c45b96; background: #fdeef6; }
+.metric.is-soldCost .metric__top { color: #3d62b5; background: #eef3ff; }
+.metric strong { font-size: 26px; line-height: 1.1; }
 .metric.is-unstocked strong { color: #1287a3; }
 .metric.is-stocked strong { color: #2f6fe0; }
 .metric.is-sold strong { color: #d46eae; }
-.metric.is-soldProfit strong {
+.metric.is-soldProfit strong,
+.metric.is-soldCost strong {
   background: linear-gradient(90deg, #5c86f6, #e989c8);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.metric em { color: #4b4560; font-style: normal; font-size: 16px; line-height: 1.5; }
+.metric.is-unstockedAmount strong { color: #1287a3; }
+.metric.is-stockedAmount strong { color: #2f6fe0; }
+.metric.is-soldAmount strong { color: #d46eae; }
+.metric em {
+  color: #4b4560; font-style: normal; font-size: 12px; line-height: 1.3;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .metric small { margin-top: auto; border-radius: 999px; padding: 5px 12px; font-size: 15px; font-weight: 700; }
 .metric small.is-open { color: #3d62b5; background: #f4f7fb; border: 1px solid #d5e0f0; }
 .metric.is-unstocked small.is-close { color: #fff; background: #1298b0; }
 .metric.is-stocked small.is-close { color: #fff; background: #2f6fe0; }
 .metric.is-sold small.is-close { color: #fff; background: #d46eae; }
 .metric.is-soldProfit small.is-close { color: #fff; background: #5c86f6; }
+.metric.is-unstockedAmount small.is-close { color: #fff; background: #1298b0; }
+.metric.is-stockedAmount small.is-close { color: #fff; background: #2f6fe0; }
+.metric.is-soldAmount small.is-close { color: #fff; background: #d46eae; }
+.metric.is-soldCost small.is-close { color: #fff; background: #5c86f6; }
 .metric-note { margin-top: 12px; padding: 18px 20px 20px; background: #fff; border: 1px solid #e7eef8; border-top-width: 3px; border-radius: 16px; font-size: 16px; }
 .metric-note.is-unstocked { border-top-color: #1298b0; }
 .metric-note.is-stocked { border-top-color: #2f6fe0; }
 .metric-note.is-sold { border-top-color: #e989c8; }
 .metric-note.is-soldProfit { border-top-color: #8eaddf; }
+.metric-note.is-unstockedAmount { border-top-color: #1298b0; }
+.metric-note.is-stockedAmount { border-top-color: #2f6fe0; }
+.metric-note.is-soldAmount { border-top-color: #e989c8; }
+.metric-note.is-soldCost { border-top-color: #8eaddf; }
 .metric-note h3 { margin: 0; font-size: 18px; }
 .metric-note p { margin: 12px 0 0; color: #3f3a4d; line-height: 1.75; }
 .metric-note b { margin-right: 8px; color: #2f6fe0; }
@@ -2100,6 +2722,10 @@ onBeforeUnmount(() => {
 .chart__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; margin-bottom: 10px; flex: none; }
 .chart__plot { flex: none; height: 240px; display: flex; align-items: stretch; }
 .chart__plot.has-side { gap: 16px; }
+.chart__plot.has-cat { gap: 16px; }
+.chart__pie.is-mix-cat { flex: 0 0 32%; min-width: 220px; }
+.live-rooms__stage:not(.is-focus) .chart.is-price-band { grid-column: 1 / -1; }
+.live-rooms__stage:not(.is-focus) .chart.is-price-band .chart__plot { height: 220px; }
 .chart__plot > .chart__canvas { flex: 1 1 auto; min-width: 0; height: 100%; }
 .live-rooms__stage.is-focus .chart.is-on .chart__plot { height: 400px; }
 .chart__focus {
@@ -2211,7 +2837,50 @@ onBeforeUnmount(() => {
 .chart__side.is-mix ol { flex: 1; }
 .chart__side.is-mix li { display: grid; grid-template-columns: 1.2fr repeat(3, 1fr); gap: 6px; }
 .chart__side.is-mix li em { color: #475467; font-style: normal; font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
-.live-rooms__cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.room-focus {
+  margin-top: 12px; padding: 16px 18px 14px;
+  background: #fff; border: 1px solid #e7eef8; border-radius: 12px;
+}
+.room-focus > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.room-focus > header p { margin: 6px 0 0; color: #667085; font-size: 13px; line-height: 1.6; }
+.room-focus__plots { display: grid; grid-template-columns: 1fr; gap: 12px; height: 320px; }
+.room-focus__plots.has-brand { grid-template-columns: 1fr 1fr; }
+.room-focus__plots article { min-width: 0; display: flex; flex-direction: column; }
+.room-focus__plots header { color: #2f6fe0; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.room-focus__canvas { flex: 1; min-height: 260px; }
+.room-focus ul { display: flex; gap: 24px; margin: 8px 0 0; padding: 0; list-style: none; color: #475467; font-size: 13px; }
+.room-focus ul i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.live-rooms__cards-wrap { margin-top: 12px; }
+.room-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  margin-bottom: 10px; color: #667085; font-size: 13px;
+}
+.room-toolbar__copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.room-toolbar__copy strong { color: #1d2939; font-size: 14px; }
+.room-toolbar__copy span { color: #667085; font-size: 12px; line-height: 18px; }
+.room__zoom {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 6px; flex: none; height: 28px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid #c5d7ff; background: #eef4ff; color: #2f6fe0;
+  font: 600 12px/1 inherit; white-space: nowrap; cursor: pointer;
+}
+.room__zoom :deep(.el-icon),
+.room__zoom :deep(i.el-icon) {
+  width: 14px; height: 14px; margin: 0; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 14px; line-height: 1; border-radius: 0; background: none;
+}
+.room__zoom :deep(.el-icon svg) { display: block; width: 14px; height: 14px; }
+.room__zoom span { display: block; line-height: 14px; }
+.room__zoom:hover { background: #dbe7ff; border-color: #2f6fe0; }
+.room__zoom.is-on { background: #2f6fe0; border-color: #2f6fe0; color: #fff; }
+.live-rooms__cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.room__plots { display: grid; grid-template-columns: 1fr; gap: 4px; }
+.room.has-brand .room__plots { grid-template-columns: 1fr 1fr; }
+.room__status, .room__brand { min-width: 0; }
+.room__status small, .room__brand small {
+  display: block; text-align: center; color: #98a2b3; font-size: 11px; line-height: 16px;
+}
 .detail-block__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
 .detail-block__head h3 { margin: 0; font-size: 16px; font-weight: 700; color: #2f6fe0; }
 .detail-block__head p { margin: 4px 0 0; max-width: 760px; color: #98a2b3; font-size: 12px; line-height: 1.6; }
@@ -2240,17 +2909,20 @@ onBeforeUnmount(() => {
   background: var(--room-color); color: #fff;
   font-size: 12px; font-weight: 600; line-height: 1.6; white-space: nowrap;
 }
-.live-rooms__filters > label.is-sku { flex: 0 0 220px; max-width: 220px; }
-.room { padding: 12px; text-align: left; cursor: pointer; }
+.live-rooms__filters > .filter-field.is-sku { flex: 0 0 220px; max-width: 220px; }
+.room { padding: 12px; text-align: left; }
 .room.is-on { border-color: #b9d0ff; box-shadow: 0 8px 24px rgba(47, 111, 224, 0.16); background: linear-gradient(180deg, #f5f8ff, #fff); }
-.room ul { margin: 0; padding: 0; list-style: none; color: #344054; }
+.room ul, .room-focus ul { margin: 0; padding: 0; list-style: none; color: #344054; }
 .room li { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-.room i { width: 8px; height: 8px; border-radius: 50%; }
-.room i.is-unstocked { background: linear-gradient(135deg, #3ed6e6, #1298b0); }
-.room i.is-stocked { background: linear-gradient(135deg, #5c9bff, #2f6fe0); }
-.room i.is-sold { background: linear-gradient(135deg, #e989c8, #f6b4d8); }
+.room ul i, .room-focus ul i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.room ul i.is-unstocked, .room-focus ul i.is-unstocked { background: linear-gradient(135deg, #3ed6e6, #1298b0); }
+.room ul i.is-stocked, .room-focus ul i.is-stocked { background: linear-gradient(135deg, #5c9bff, #2f6fe0); }
+.room ul i.is-sold, .room-focus ul i.is-sold { background: linear-gradient(135deg, #e989c8, #f6b4d8); }
 @media (max-width: 1100px) {
   .metric-grid, .live-rooms__stage, .live-rooms__cards { grid-template-columns: 1fr 1fr; }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+</style>
+<style>
+.live-room-filter-popper { z-index: 4000 !important; }
 </style>
