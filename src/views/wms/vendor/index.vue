@@ -72,7 +72,12 @@
     >
       <div class="summary-grid">
         <div v-for="card in summaryCards" :key="card.key" class="summary-card" :class="card.className">
-          <span>{{ card.label }}</span>
+          <div class="summary-card-label">
+            <span>{{ card.label }}</span>
+            <el-tooltip v-if="card.tip" :content="card.tip" placement="top">
+              <el-icon class="summary-card-info" tabindex="0" :aria-label="card.tip"><InfoFilled /></el-icon>
+            </el-tooltip>
+          </div>
           <strong>{{ card.money ? money(card.value) : quantity(card.value) }}</strong>
         </div>
       </div>
@@ -555,6 +560,7 @@
 <script setup name="SupplierSettlement">
 import { computed, getCurrentInstance, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
+import { InfoFilled } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
 import { supplierDisplayName } from '@/utils/supplier'
 import { listPlatformOrders } from '@/api/wms/platformOrder'
@@ -687,18 +693,77 @@ const statusOptions = computed(() => [
 ])
 
 const summaryCards = computed(() => [
-  { key: 'sku', label: text('SKU 种类', 'SKUs'), value: summary.skuCount },
-  { key: 'product', label: text('商品个数', 'Added'), value: summary.productQuantity },
-  { key: 'unreceived', label: text('在途中', 'In transit'), value: summary.unreceivedQuantity, className: 'warning' },
-  { key: 'received', label: text('已入库', 'Inbound'), value: summary.receivedQuantity },
-  { key: 'inventory', label: text('在仓', 'In stock'), value: summary.inventoryQuantity },
-  ...(!isSupplierUser.value ? [{ key: 'platformSold', label: text('平台已售', 'Platform sold'), value: summary.platformSoldQuantity },
-    { key: 'offPlatformSold', label: text('平台外已售', 'Off-platform sold'), value: summary.offPlatformSoldQuantity }] : []),
-  { key: 'sold', label: isSupplierUser.value ? text('已售', 'Sold') : text('已售合计', 'Total sold'), value: summary.soldQuantity, className: 'success' },
-  { key: 'returned', label: text('退货', 'Returned'), value: summary.returnedQuantity, className: 'danger' },
-  { key: 'settled', label: text('已结算价格', 'Settled'), value: summary.settledAmount, money: true },
-  { key: 'total', label: text('总结算价格', 'Total payable'), value: summary.totalSettlementAmount, money: true },
-  { key: 'pending', label: text('待结算/抵扣', 'Pending / deduction'), value: summary.pendingSettlementAmount, money: true, className: Number(summary.pendingSettlementAmount) < 0 ? 'danger' : 'success' }
+  {
+    key: 'sku', label: text('SKU 种类', 'SKUs'), value: summary.skuCount,
+    tip: text('来源：当前筛选条件下，已关联供应商且标记为已采购的商品 SKU 记录数；不包含 Luxeaf 自有商品。',
+      'Source: SKU records for supplier-assigned purchased items matching the current filters; Luxeaf-owned items are excluded.')
+  },
+  {
+    key: 'product', label: text('商品个数', 'Added'), value: summary.productQuantity,
+    tip: text('来源：上述每条 SKU 所属商品的新增数量逐条累加；数量为空或 0 时按 1 计，同一商品的多个 SKU 分别计入。',
+      'Source: the added quantity of each matching SKU\'s item, summed per SKU; missing or zero quantities count as 1, and multiple SKUs of one item count separately.')
+  },
+  {
+    key: 'unreceived', label: text('在途中', 'In transit'), value: summary.unreceivedQuantity, className: 'warning',
+    tip: text('来源：当前筛选下已采购且关联供应商的 SKU 中，所有仓库均无库存记录、且无已完成退货出库的商品；按每条 SKU 所属商品的新增数量累加，空值或 0 按 0 计。这是件数，不是未入库 SKU 条数。',
+      'Source: purchased, supplier-assigned SKUs matching the current filters with no inventory record in any warehouse and no completed return shipment. Sum each SKU item\'s added quantity; missing or zero quantities count as 0. This is a unit count, not the number of unstocked SKUs.')
+  },
+  {
+    key: 'received', label: text('已入库', 'Inbound'), value: summary.receivedQuantity,
+    tip: text('来源：已完成的入库单明细数量，包含采购、生产、退货等所有入库类型；按当前筛选下的已采购 SKU 汇总，不代表当前库存。',
+      'Source: quantities on completed inbound order lines of all types, including purchases, production and returns, for matching purchased SKUs. This is not current stock.')
+  },
+  {
+    key: 'inventory', label: text('在仓', 'In stock'), value: summary.inventoryQuantity,
+    tip: text('来源：当前筛选下已采购 SKU 在所有仓库的库存记录数量之和。',
+      'Source: the sum of current inventory quantities across all warehouses for matching purchased SKUs.')
+  },
+  ...(!isSupplierUser.value ? [
+    {
+      key: 'platformSold', label: text('平台已售', 'Platform sold'), value: summary.platformSoldQuantity,
+      tip: text('来源：已完成的正常销售出库明细；出库单关联 TikTok、eBay 或 Shopify/Whatnot 平台订单时，计入平台已售。',
+        'Source: completed normal sale shipment lines whose shipment is linked to a TikTok, eBay or Shopify/Whatnot platform order.')
+    },
+    {
+      key: 'offPlatformSold', label: text('平台外已售', 'Off-platform sold'), value: summary.offPlatformSoldQuantity,
+      tip: text('来源：已完成的正常销售出库明细；出库单未关联 TikTok、eBay 或 Shopify/Whatnot 平台订单时，计入平台外已售。',
+        'Source: completed normal sale shipment lines whose shipment has no TikTok, eBay or Shopify/Whatnot platform order link.')
+    }
+  ] : []),
+  {
+    key: 'sold', label: isSupplierUser.value ? text('已售', 'Sold') : text('已售合计', 'Total sold'),
+    value: summary.soldQuantity, className: 'success',
+    tip: text('来源：已完成的正常销售出库明细数量；等于平台已售与平台外已售之和。',
+      'Source: quantities on completed normal sale shipment lines; the sum of platform and off-platform sold quantities.')
+  },
+  {
+    key: 'returned', label: text('退货', 'Returned'), value: summary.returnedQuantity, className: 'danger',
+    tip: text('来源：已完成入库单中，入库类型名称包含“退货”或 return 的明细数量之和。',
+      'Source: quantities on completed inbound order lines whose inbound type name contains 退货 or return.')
+  },
+  {
+    key: 'settled', label: text('已结算价格', 'Settled'), value: summary.settledAmount, money: true,
+    tip: text('来源：当前筛选下各已采购 SKU 的累计已结算金额之和；确认系统内结算时会更新该金额。',
+      'Source: the sum of accumulated settled amounts on matching purchased SKUs; confirming an internal settlement updates this amount.')
+  },
+  {
+    key: 'total', label: text('总结算价格', 'Total payable'), value: summary.totalSettlementAmount, money: true,
+    tip: text('来源：逐条已采购 SKU 计算商品个数 × SKU 成本价（结算单价），再汇总；按全部商品数量计算，并非销售金额。',
+      'Source: each purchased SKU\'s item quantity multiplied by its SKU cost (settlement unit price), then summed. It covers all item quantities, not sales revenue.')
+  },
+  {
+    key: 'remaining', label: text('总结算剩余金额', 'Remaining total settlement'),
+    value: (amountInCents(summary.totalSettlementAmount) - amountInCents(summary.settledAmount)) / 100,
+    money: true,
+    tip: text('总结算价格 − 已结算价格，按当前筛选下的全部已采购商品计算；与按已售和退货计算的“待结算/抵扣”口径不同。',
+      'Total settlement amount minus settled amount for all matching purchased items. This differs from pending/deduction, which is based on sales and returns.')
+  },
+  {
+    key: 'pending', label: text('待结算/抵扣', 'Pending / deduction'), value: summary.pendingSettlementAmount,
+    money: true, className: Number(summary.pendingSettlementAmount) < 0 ? 'danger' : 'success',
+    tip: text('来源：逐条已采购 SKU 计算（已售数量 − 退货入库数量）× 结算单价 − 累计已结算金额，再汇总；负数表示待抵扣。',
+      'Source: sum of (sold quantity minus returned inbound quantity) times settlement unit price, minus accumulated settled amount, per purchased SKU. A negative value is a deduction.')
+  }
 ])
 
 const canPreviewSettlement = computed(() => identityResolved.value && !isSupplierUser.value && !!proxy?.$auth?.hasPermi('wms:vendor:settlement:preview'))
@@ -1518,6 +1583,18 @@ onMounted(async () => {
 .summary-card span {
   color: var(--el-text-color-secondary);
   font-size: 13px;
+}
+
+.summary-card-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.summary-card-info {
+  color: var(--el-text-color-secondary);
+  cursor: help;
+  font-size: 14px;
 }
 
 .summary-card strong {
