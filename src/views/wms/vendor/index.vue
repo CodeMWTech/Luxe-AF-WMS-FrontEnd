@@ -28,8 +28,19 @@
         </el-select>
       </el-form-item>
       <el-form-item :label="text('统计状态', 'Status')" prop="quantityStatus">
-        <el-select v-model="queryParams.quantityStatus" :placeholder="text('全部状态', 'All statuses')" clearable>
-          <el-option v-for="option in statusOptions" :key="option.value" :label="option.label" :value="option.value" />
+        <el-select
+          v-model="queryParams.quantityStatus"
+          :placeholder="text('全部状态', 'All statuses')"
+          clearable
+          class="status-filter"
+          popper-class="status-filter-popper"
+        >
+          <el-option v-for="option in statusOptions" :key="option.value" :label="option.label" :value="option.value">
+            <span>{{ option.label }}</span>
+            <el-tooltip :content="option.tip" placement="right" :show-after="200">
+              <el-icon class="status-option__info" @click.stop><InfoFilled /></el-icon>
+            </el-tooltip>
+          </el-option>
         </el-select>
       </el-form-item>
       <el-form-item :label="text('商品上架时间', 'Item listed at')" label-width="118px" class="listed-time-filter">
@@ -70,16 +81,87 @@
       element-loading-custom-class="purchased-loading-mask"
       class="purchased-data-section"
     >
-      <div class="summary-grid">
-        <div v-for="card in summaryCards" :key="card.key" class="summary-card" :class="card.className">
+      <div class="summary-grid is-stock">
+        <div v-for="card in stockCards" :key="card.key" class="summary-card" :class="card.className">
           <div class="summary-card-label">
             <span>{{ card.label }}</span>
             <el-tooltip v-if="card.tip" :content="card.tip" placement="top">
               <el-icon class="summary-card-info" tabindex="0" :aria-label="card.tip"><InfoFilled /></el-icon>
             </el-tooltip>
           </div>
-          <strong>{{ card.money ? money(card.value) : quantity(card.value) }}</strong>
+          <strong>{{ quantity(card.value) }}</strong>
         </div>
+      </div>
+      <div v-if="salesCards.length" class="summary-grid is-sales">
+        <div v-for="card in salesCards" :key="card.key" class="summary-card" :class="card.className">
+          <div class="summary-card-label">
+            <span>{{ card.label }}</span>
+            <el-tooltip v-if="card.tip" :content="card.tip" placement="top">
+              <el-icon class="summary-card-info" tabindex="0" :aria-label="card.tip"><InfoFilled /></el-icon>
+            </el-tooltip>
+          </div>
+          <strong>{{ quantity(card.value) }}</strong>
+        </div>
+      </div>
+      <div class="summary-grid is-money">
+        <div
+          v-for="card in moneyCards"
+          :key="card.key"
+          class="summary-card is-clickable"
+          :class="[card.className, { 'is-on': expandedMoneyKey === card.key }]"
+          role="button"
+          tabindex="0"
+          @click="onMoneyCardClick(card)"
+          @keyup.enter="onMoneyCardClick(card)"
+        >
+          <div class="summary-card-label">
+            <span>{{ card.label }}</span>
+            <el-tooltip v-if="card.tip" :content="card.tip" placement="top">
+              <el-icon class="summary-card-info" tabindex="0" :aria-label="card.tip" @click.stop><InfoFilled /></el-icon>
+            </el-tooltip>
+          </div>
+          <strong>{{ money(card.value) }}</strong>
+        </div>
+      </div>
+      <div v-if="activeMoneyCard" class="summary-explain">
+        <div class="summary-explain__head">
+          <b>{{ activeMoneyCard.label }}</b>
+          <el-button size="small" @click.stop="expandedMoneyKey = ''">{{ text('收起说明', 'Hide') }}</el-button>
+        </div>
+        <p class="summary-explain__lead">{{ activeMoneyCard.meaning }}</p>
+        <p class="summary-explain__formula">{{ activeMoneyCard.formula }}</p>
+        <p class="summary-explain__why">{{ activeMoneyCard.why }}</p>
+        <table v-if="activeMoneyCard.example" class="summary-explain__example">
+          <thead>
+            <tr>
+              <th>{{ text('情形', 'Case') }}</th>
+              <th>{{ text('计算要点', 'Basis') }}</th>
+              <th>{{ text('本项结果', 'Result') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in activeMoneyCard.example.rows" :key="row.case">
+              <td>{{ row.case }}</td>
+              <td>{{ row.basis }}</td>
+              <td :class="row.sign">{{ row.result }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-if="activeMoneyCard.example" class="summary-explain__note">{{ activeMoneyCard.example.note }}</p>
+        <p v-if="activeMoneyCard.breakdown" class="summary-explain__why">{{ text('本项金额按下列四种产生差额的来源拆分。', 'This amount is split into the four sources that produce a difference.') }}</p>
+        <div v-if="activeMoneyCard.breakdown" class="pending-source-grid">
+          <div
+            v-for="row in activeMoneyCard.breakdown.rows"
+            :key="row.case"
+            class="pending-source-card"
+            :class="row.sign"
+          >
+            <span>{{ row.case }}</span>
+            <strong>{{ money(row.amount) }}</strong>
+            <small>{{ row.basis }}</small>
+          </div>
+        </div>
+        <p v-if="activeMoneyCard.breakdown" class="summary-explain__note">{{ activeMoneyCard.breakdown.note }}</p>
       </div>
 
       <el-table :data="rows" border stripe class="overview-table">
@@ -172,10 +254,10 @@
       <el-table-column :label="text('已结算价格', 'Settled')" align="right" min-width="125">
         <template #default="{ row }">{{ money(row.settledAmount) }}</template>
       </el-table-column>
-      <el-table-column :label="text('总结算价格', 'Total payable')" align="right" min-width="135">
+      <el-table-column :label="text('总结算价格', 'Total payable')" align="right" min-width="145">
         <template #default="{ row }">{{ money(row.totalSettlementAmount) }}</template>
       </el-table-column>
-      <el-table-column :label="text('待结算/抵扣', 'Pending / deduction')" align="right" min-width="145" fixed="right">
+      <el-table-column :label="text('待结算/抵扣', 'Pending / deduction')" align="right" min-width="160" fixed="right">
         <template #default="{ row }">
           <el-tag :type="settlementTagType(row.pendingSettlementAmount)" effect="plain">
             {{ money(row.pendingSettlementAmount) }}
@@ -671,7 +753,11 @@ const summary = reactive({
   offPlatformSoldQuantity: 0,
   settledAmount: 0,
   totalSettlementAmount: 0,
-  pendingSettlementAmount: 0
+  pendingSettlementAmount: 0,
+  pendingShippedUnsettledAmount: 0,
+  pendingPartialSettledAmount: 0,
+  pendingUnsoldForcedAmount: 0,
+  pendingOverSettledAmount: 0
 })
 
 const isEnglish = computed(() => String(proxy?.$i18n?.locale || 'zh-cn').toLowerCase().startsWith('en'))
@@ -682,14 +768,54 @@ const isStaleDraft = computed(() =>
 )
 
 const statusOptions = computed(() => [
-  { value: 'IN_TRANSIT', label: text('有在途中商品', 'In transit') },
-  { value: 'RECEIVED', label: text('有入库商品', 'Inbound') },
-  { value: 'IN_STOCK', label: text('当前在仓', 'In stock') },
-  { value: 'SOLD', label: text('已有销售', 'Delivered') },
-  { value: 'RETURNED', label: text('存在退货', 'Returned') },
-  { value: 'UNSETTLED', label: text('待结算', 'Unsettled') },
-  { value: 'SETTLED', label: text('已结清', 'Settled') },
-  { value: 'DEDUCTION', label: text('需要退货抵扣', 'Return deduction') }
+  {
+    value: 'IN_TRANSIT',
+    label: text('有在途中商品', 'In transit'),
+    tip: text('筛选在途数量大于 0 的 SKU：各仓库尚无库存记录，且无已完成的退货出库。',
+      'SKUs whose in-transit quantity is greater than 0: no inventory record in any warehouse, and no completed return shipment.')
+  },
+  {
+    value: 'RECEIVED',
+    label: text('有入库商品', 'Inbound'),
+    tip: text('筛选已入库数量大于 0 的 SKU，按已完成入库单累计，不代表当前仍在仓。',
+      'SKUs whose inbound quantity is greater than 0, summed from completed inbound orders. This is not current on-hand stock.')
+  },
+  {
+    value: 'IN_STOCK',
+    label: text('当前在仓', 'In stock'),
+    tip: text('筛选各仓库库存记录之和大于 0 的 SKU，即当前仍有在仓数量。',
+      'SKUs whose inventory across warehouses is greater than 0, i.e. currently on hand.')
+  },
+  {
+    value: 'SOLD',
+    label: text('已有销售', 'Delivered'),
+    tip: text('筛选已售数量大于 0 的 SKU，按已完成的正常销售出库累计。',
+      'SKUs whose sold quantity is greater than 0, summed from completed normal sale shipments.')
+  },
+  {
+    value: 'RETURNED',
+    label: text('存在退货', 'Returned'),
+    tip: text('筛选退货入库数量大于 0 的 SKU，入库类型名称包含“退货”或 return。',
+      'SKUs whose returned inbound quantity is greater than 0, from inbound types named 退货 or return.')
+  },
+  {
+    value: 'UNSETTLED',
+    label: text('待结算', 'Unsettled'),
+    tip: text('筛选已售数量大于 0，且待结算/抵扣金额不等于 0 的 SKU。含尚未结清的应付，以及已出库但金额为负的抵扣。未出库即强制结算的记录已售为 0，不在此项，见「需要退货抵扣」。',
+      'SKUs with sold quantity > 0 and pending / deduction ≠ 0. Includes unpaid amounts after shipment and negative deductions on shipped SKUs. Force-settled SKUs that never shipped have sold = 0 and are not in this filter; see Return deduction.')
+  },
+  {
+    value: 'SETTLED',
+    label: text('已结清', 'Settled'),
+    tip: text('筛选已售数量大于 0，且待结算/抵扣金额等于 0 的 SKU，即按出库口径已轧平。从未出库的 SKU 不在此项。',
+      'SKUs with sold quantity > 0 and pending / deduction = 0, i.e. already netted on the outbound basis. SKUs that never shipped are not in this filter.')
+  },
+  {
+    value: 'DEDUCTION',
+    label: text('需要退货抵扣', 'Return deduction'),
+    tip: text('筛选待结算/抵扣金额小于 0 的 SKU。常见于出库后发生退货、已确认结算超过可结算金额，或尚未出库即强制结算。',
+      'SKUs whose pending / deduction is less than 0. Common after returns, when confirmed settlement exceeds the settleable amount, or when unsold goods were force-settled.')
+  }
 ])
 
 const summaryCards = computed(() => [
@@ -742,29 +868,145 @@ const summaryCards = computed(() => [
       'Source: quantities on completed inbound order lines whose inbound type name contains 退货 or return.')
   },
   {
-    key: 'settled', label: text('已结算价格', 'Settled'), value: summary.settledAmount, money: true,
-    tip: text('来源：当前筛选下各已采购 SKU 的累计已结算金额之和；确认系统内结算时会更新该金额。',
-      'Source: the sum of accumulated settled amounts on matching purchased SKUs; confirming an internal settlement updates this amount.')
-  },
-  {
-    key: 'total', label: text('总结算价格', 'Total payable'), value: summary.totalSettlementAmount, money: true,
+    key: 'total',
+    label: text('总结算价格', 'Total payable'),
+    value: summary.totalSettlementAmount,
+    money: true,
     tip: text('来源：逐条已采购 SKU 计算商品个数 × SKU 成本价（结算单价），再汇总；按全部商品数量计算，并非销售金额。',
-      'Source: each purchased SKU\'s item quantity multiplied by its SKU cost (settlement unit price), then summed. It covers all item quantities, not sales revenue.')
+      'Source: each purchased SKU\'s item quantity multiplied by its SKU cost (settlement unit price), then summed. It covers all item quantities, not sales revenue.'),
+    meaning: text('本项为当前列表中已采购商品按登记数量与成本价汇总的结算基数，不论是否已经出库。',
+      'This amount is the settlement base for purchased items in the current list: registered quantity × cost, whether or not the goods have shipped.'),
+    formula: text('总结算价格 = Σ（商品个数 × 成本价）',
+      'Item settlement total = Σ (item quantity × cost)'),
+    why: text('商品进入供应商管理后，即以采购数量确立结算基数。该项不是销售收入，亦不是已向供应商支付的款项；已结算价格、总结算剩余金额均在此基数上计算。',
+      'After an item is registered in supplier management, purchased quantity establishes the settlement base. It is neither sales revenue nor funds already paid to the supplier. Already settled and unsettled total are derived from this base.')
   },
   {
-    key: 'remaining', label: text('总结算剩余金额', 'Remaining total settlement'),
+    key: 'settled',
+    label: text('已结算价格', 'Settled'),
+    value: summary.settledAmount,
+    money: true,
+    tip: text('来源：当前筛选下各已采购 SKU 的累计已结算金额之和；确认系统内结算时会更新该金额。',
+      'Source: the sum of accumulated settled amounts on matching purchased SKUs; confirming an internal settlement updates this amount.'),
+    meaning: text('本项为系统内已确认结算并记入各 SKU 的累计金额。',
+      'This amount is the accumulated settlement confirmed in the system and written to each SKU.'),
+    formula: text('已结算价格 = Σ（各 SKU 已确认结算金额）',
+      'Already settled = Σ (confirmed settlement on each SKU)'),
+    why: text('凡经确认的结算均予累计，包括按出库规则结算，以及尚未出库的强制结算。该项为系统记账，不代表银行已完成付款。',
+      'Every confirmed settlement is accumulated, including settlement under the outbound rule and force settlement before outbound. This is system bookkeeping and does not mean the bank has paid.')
+  },
+  {
+    key: 'remaining',
+    label: text('总结算剩余金额', 'Remaining total settlement'),
     value: (amountInCents(summary.totalSettlementAmount) - amountInCents(summary.settledAmount)) / 100,
     money: true,
     tip: text('总结算价格 − 已结算价格，按当前筛选下的全部已采购商品计算；与按已售和退货计算的“待结算/抵扣”口径不同。',
-      'Total settlement amount minus settled amount for all matching purchased items. This differs from pending/deduction, which is based on sales and returns.')
+      'Total settlement amount minus settled amount for all matching purchased items. This differs from pending/deduction, which is based on sales and returns.'),
+    meaning: text('本项为结算基数扣除已结算价格后的余额，包含尚未出库商品对应的成本。',
+      'This amount is the settlement base minus already settled, including cost of goods that have not shipped.'),
+    formula: text('总结算剩余金额 = 总结算价格 − 已结算价格',
+      'Unsettled total = item settlement total − already settled'),
+    why: text('前三项同属采购成本口径。尚未出库部分仍在结算基数之内，故计入本项。按出库应付款或应抵扣见「待结算/抵扣」，口径不同，不可替代。',
+      'The first three amounts share the purchased-cost basis. Unshipped goods remain in the settlement base, so they remain here. Payable or deductible amounts on the outbound basis are the last amount and cannot replace this one.')
   },
   {
-    key: 'pending', label: text('待结算/抵扣', 'Pending / deduction'), value: summary.pendingSettlementAmount,
-    money: true, className: Number(summary.pendingSettlementAmount) < 0 ? 'danger' : 'success',
+    key: 'pending',
+    label: text('待结算/抵扣', 'Pending / deduction'),
+    value: summary.pendingSettlementAmount,
+    money: true,
+    className: Number(summary.pendingSettlementAmount) < 0 ? 'danger' : 'success',
     tip: text('来源：逐条已采购 SKU 计算（已售数量 − 退货入库数量）× 结算单价 − 累计已结算金额，再汇总；负数表示待抵扣。',
-      'Source: sum of (sold quantity minus returned inbound quantity) times settlement unit price, minus accumulated settled amount, per purchased SKU. A negative value is a deduction.')
+      'Source: sum of (sold quantity minus returned inbound quantity) times settlement unit price, minus accumulated settled amount, per purchased SKU. A negative value is a deduction.'),
+    meaning: text('本项按出库可结算数量计价后，扣除该 SKU 已确认结算金额，反映按销售口径的应付或应抵扣余额。',
+      'This amount values settleable outbound quantity, then subtracts confirmed settlement on the SKU, giving the payable or deductible balance on the sales basis.'),
+    formula: text('待结算/抵扣 = Σ[（已售 − 退货）× 成本价 − 该 SKU 已结算价格]',
+      'Sold pending / deduction = Σ [(sold − returned) × cost − already settled on that SKU]'),
+    why: text('常规结算以出库后扣减退货的数量为准，不以采购数量为准。公式前半段确定可进入结算的金额，后半段扣除已确认部分，避免重复计入。本项与总结算剩余金额口径不同：总结算剩余金额仍包含尚未出库的采购成本。',
+      'Normal settlement uses outbound quantity net of returns, not purchased quantity. The first half of the formula is the settleable amount; the second half removes confirmed settlement to avoid double counting. This differs from unsettled total, which still includes unshipped purchase cost.'),
+    example: {
+      rows: [
+        {
+          case: text('已采购，尚未出库，亦未结算', 'Purchased, not shipped, not settled'),
+          basis: text('可结算数量为 0，已确认结算为 0', 'Settleable qty 0, confirmed settlement 0'),
+          result: text('0', '0'),
+          sign: 'is-zero'
+        },
+        {
+          case: text('已出库，尚未结算', 'Shipped, not yet settled'),
+          basis: text('可结算数量 × 成本价', 'Settleable qty × cost'),
+          result: text('正（应付）', 'Positive (payable)'),
+          sign: 'is-plus'
+        },
+        {
+          case: text('已出库，并已按可结算数量结清', 'Shipped and settled to settleable qty'),
+          basis: text('可结算金额与已确认结算相等', 'Settleable amount equals confirmed settlement'),
+          result: text('0', '0'),
+          sign: 'is-zero'
+        },
+        {
+          case: text('部分出库，或仅结算一部分', 'Partly shipped, or only partly settled'),
+          basis: text('可结算金额大于已确认结算', 'Settleable amount exceeds confirmed settlement'),
+          result: text('正（应付余额）', 'Positive (remaining payable)'),
+          sign: 'is-plus'
+        },
+        {
+          case: text('尚未出库，但已强制结算', 'Not shipped, but force-settled'),
+          basis: text('可结算数量为 0，已确认结算大于 0', 'Settleable qty 0, confirmed settlement > 0'),
+          result: text('负（应抵扣）', 'Negative (deduction)'),
+          sign: 'is-minus'
+        },
+        {
+          case: text('出库后发生退货，或已确认结算超过可结算金额', 'Returned after shipment, or confirmed settlement exceeds settleable amount'),
+          basis: text('可结算金额下降，已确认结算仍保留', 'Settleable amount falls; confirmed settlement remains'),
+          result: text('负（应抵扣）', 'Negative (deduction)'),
+          sign: 'is-minus'
+        }
+      ],
+      note: text('本项为当前列表各 SKU 待结算/抵扣之和。变更统计状态仅改变列入范围，合计随之变化。',
+        'This amount is the sum of pending / deduction for SKUs in the current list. Changing Status only changes which rows are included, so the total follows.')
+    },
+    breakdown: {
+      rows: [
+        {
+          case: text('已出库，尚未结算', 'Shipped, not yet settled'),
+          basis: text('待结算/抵扣大于 0，且已结算价格为 0', 'Pending / deduction > 0 and settled amount = 0'),
+          amount: summary.pendingShippedUnsettledAmount,
+          sign: 'is-plus'
+        },
+        {
+          case: text('部分出库，或仅结算一部分', 'Partly shipped, or only partly settled'),
+          basis: text('待结算/抵扣大于 0，且已结算价格大于 0', 'Pending / deduction > 0 and settled amount > 0'),
+          amount: summary.pendingPartialSettledAmount,
+          sign: 'is-plus'
+        },
+        {
+          case: text('尚未出库，但已强制结算', 'Not shipped, but force-settled'),
+          basis: text('待结算/抵扣小于 0，且已售数量为 0', 'Pending / deduction < 0 and sold quantity = 0'),
+          amount: summary.pendingUnsoldForcedAmount,
+          sign: 'is-minus'
+        },
+        {
+          case: text('出库后发生退货，或已确认结算超过可结算金额', 'Returned after shipment, or confirmed settlement exceeds settleable amount'),
+          basis: text('待结算/抵扣小于 0，且已售数量大于 0', 'Pending / deduction < 0 and sold quantity > 0'),
+          amount: summary.pendingOverSettledAmount,
+          sign: 'is-minus'
+        }
+      ],
+      note: text('上列四项为会产生差额的来源，两项为零的情形不列入。四项之和等于本项合计。',
+        'These four sources produce a difference; the two zero cases are omitted. They sum to this card.')
+    }
   }
 ])
+const stockCardKeys = new Set(['sku', 'product', 'unreceived', 'received', 'inventory'])
+const stockCards = computed(() => summaryCards.value.filter(card => stockCardKeys.has(card.key)))
+const salesCards = computed(() => summaryCards.value.filter(card => !card.money && !stockCardKeys.has(card.key)))
+const moneyCards = computed(() => summaryCards.value.filter(card => card.money))
+const expandedMoneyKey = ref('')
+const activeMoneyCard = computed(() => moneyCards.value.find(card => card.key === expandedMoneyKey.value) || null)
+
+function onMoneyCardClick(card) {
+  expandedMoneyKey.value = card.key
+}
 
 const canPreviewSettlement = computed(() => identityResolved.value && !isSupplierUser.value && !!proxy?.$auth?.hasPermi('wms:vendor:settlement:preview'))
 
@@ -1127,7 +1369,6 @@ watch([previewVisible, previewPageLines, canOpenPlatformOrders], ([visible, line
     for (const orderNo of orderNumberLinks(row)) platformOrderLinkLoader.load(row.skuCode, orderNo)
   }
 }, { immediate: true })
-
 function platformOrderLinkState(row, orderNo) {
   return platformOrderLinkStates.get(orderLinkKey(row.skuCode, orderNo)) || { status: 'loading' }
 }
@@ -1265,6 +1506,7 @@ function resetQuery() {
   queryParams.itemName = undefined
   queryParams.skuCode = undefined
   queryParams.quantityStatus = undefined
+  expandedMoneyKey.value = ''
   handleQuery()
 }
 
@@ -1559,10 +1801,25 @@ onMounted(async () => {
   width: 360px !important;
 }
 
+.status-option__info {
+  margin-left: 6px;
+  color: var(--el-text-color-secondary);
+  font-size: 14px;
+  vertical-align: middle;
+}
+
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(150px, 1fr));
   gap: 12px;
+}
+
+.summary-grid.is-stock {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.summary-grid.is-sales,
+.summary-grid.is-money {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .summary-card {
@@ -1600,11 +1857,142 @@ onMounted(async () => {
 .summary-card strong {
   color: var(--el-text-color-primary);
   font-size: 22px;
+  font-variant-numeric: tabular-nums;
 }
 
 .summary-card.warning { border-left: 4px solid var(--el-color-warning); }
 .summary-card.success { border-left: 4px solid var(--el-color-success); }
 .summary-card.danger { border-left: 4px solid var(--el-color-danger); }
+.summary-card.is-clickable { cursor: pointer; }
+.summary-card.is-on { border-color: var(--el-color-primary); }
+
+.summary-explain {
+  margin: -4px 0 16px;
+  padding: 12px 16px 14px;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.summary-explain__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.summary-explain b {
+  color: var(--el-text-color-primary);
+  font-size: 14px;
+}
+
+.summary-explain__lead {
+  margin: 0 0 8px;
+  color: var(--el-text-color-primary);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.summary-explain__formula {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--el-bg-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-explain__why {
+  margin: 0 0 10px;
+  color: var(--el-text-color-regular);
+  line-height: 1.7;
+}
+
+.summary-explain__example {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  background: var(--el-bg-color);
+}
+
+.summary-explain__example th,
+.summary-explain__example td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--card-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.summary-explain__example th {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.summary-explain__example .is-zero { color: var(--el-color-success); font-weight: 600; }
+.summary-explain__example .is-plus { color: var(--el-color-warning); font-weight: 600; }
+.summary-explain__example .is-minus { color: var(--el-color-danger); font-weight: 600; }
+
+.summary-explain__note {
+  margin: 8px 0 0;
+  color: var(--el-text-color-secondary);
+  line-height: 1.65;
+}
+
+.pending-source-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.pending-source-card {
+  min-height: 92px;
+  padding: 12px 14px;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  background: var(--el-bg-color);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pending-source-card span {
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.pending-source-card strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pending-source-card small {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.pending-source-card.is-plus {
+  border-left: 4px solid var(--el-color-warning);
+}
+
+.pending-source-card.is-plus strong {
+  color: var(--el-color-warning);
+}
+
+.pending-source-card.is-minus {
+  border-left: 4px solid var(--el-color-danger);
+}
+
+.pending-source-card.is-minus strong {
+  color: var(--el-color-danger);
+}
 
 .item-cell {
   display: flex;
@@ -1834,7 +2222,10 @@ onMounted(async () => {
 }
 
 @media (max-width: 1200px) {
-  .summary-grid { grid-template-columns: repeat(3, minmax(140px, 1fr)); }
+  .summary-grid.is-stock { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .summary-grid.is-sales,
+  .summary-grid.is-money { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pending-source-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 768px) {
@@ -1848,9 +2239,33 @@ onMounted(async () => {
   .listed-time-filter :deep(.el-form-item__content) { min-width: 0; flex: 1; }
   .listed-time-picker { width: 100% !important; }
 
-  .summary-grid { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
+  .summary-grid.is-stock,
+  .summary-grid.is-sales,
+  .summary-grid.is-money { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .supplier-pagination { justify-content: flex-start; }
   .preview-toolbar { align-items: flex-start; flex-direction: column; }
   .settlement-target { align-items: flex-start; flex-direction: column; }
+}
+</style>
+
+<style>
+.status-filter-popper .el-select-dropdown__wrap {
+  max-height: 204px;
+}
+
+.status-filter-popper .el-select-dropdown__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.status-filter-popper .el-scrollbar__bar {
+  opacity: 1 !important;
+  width: 8px;
+}
+
+.status-filter-popper .el-scrollbar__thumb {
+  background-color: var(--el-text-color-secondary);
+  opacity: 0.55;
 }
 </style>
