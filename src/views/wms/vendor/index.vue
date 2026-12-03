@@ -123,14 +123,82 @@
           <strong>{{ money(card.value) }}</strong>
         </div>
       </div>
-      <div v-if="activeMoneyCard" class="summary-explain">
+      <div v-if="activeMoneyCard" class="summary-explain" :class="{ 'is-pending': activeMoneyCard.breakdown }">
         <div class="summary-explain__head">
           <b>{{ activeMoneyCard.label }}</b>
           <el-button size="small" @click.stop="expandedMoneyKey = ''">{{ text('收起说明', 'Hide') }}</el-button>
         </div>
-        <p class="summary-explain__lead">{{ activeMoneyCard.meaning }}</p>
-        <p class="summary-explain__formula">{{ activeMoneyCard.formula }}</p>
-        <p class="summary-explain__why">{{ activeMoneyCard.why }}</p>
+
+        <!-- 待结算/抵扣：先用四张来源卡给出结论，细节说明折叠在后面 -->
+        <template v-if="activeMoneyCard.breakdown">
+          <div class="pending-total">
+            <div class="pending-total__main">
+              <span>{{ text('按出库口径的应付 / 应抵扣余额', 'Payable or deductible balance by outbound basis') }}</span>
+              <strong :class="pendingTotalSign">{{ money(activeMoneyCard.value) }}</strong>
+            </div>
+            <div class="pending-total__bar">
+              <span
+                v-for="row in activeMoneyCard.breakdown.rows"
+                v-show="pendingShare(row.amount) > 0"
+                :key="'bar-' + row.case"
+                class="pending-total__seg"
+                :class="row.sign"
+                :style="{ width: pendingShare(row.amount) + '%' }"
+                :title="`${row.case} ${money(row.amount)}`"
+              />
+            </div>
+            <p class="pending-total__legend">
+              <span v-for="row in activeMoneyCard.breakdown.rows" :key="'lg-' + row.case" class="pending-total__legend-item" :class="row.sign">
+                <i />{{ money(row.amount) }}
+              </span>
+            </p>
+          </div>
+
+          <div class="pending-source-grid">
+            <div
+              v-for="(row, index) in activeMoneyCard.breakdown.rows"
+              :key="row.case"
+              class="pending-source-card"
+              :class="row.sign"
+            >
+              <header class="pending-source-card__head">
+                <span class="pending-source-card__badge">{{ index + 1 }}</span>
+                <el-icon class="pending-source-card__icon" :size="16">
+                  <component :is="pendingSourceIcon(row.sign, index)" />
+                </el-icon>
+              </header>
+              <span class="pending-source-card__label">{{ row.case }}</span>
+              <strong class="pending-source-card__amount">{{ money(row.amount) }}</strong>
+              <div class="pending-source-card__meta">
+                <span class="pending-source-card__share">{{ pendingShare(row.amount) }}%</span>
+                <span class="pending-source-card__basis">{{ row.basis }}</span>
+              </div>
+            </div>
+          </div>
+          <p class="summary-explain__note">{{ activeMoneyCard.breakdown.note }}</p>
+
+          <!-- 算法说明：和四张卡一一对应，编号一致，不折叠 -->
+          <div class="pending-source-detail">
+            <p class="pending-source-detail__title">{{ text('每一类是怎么算的', 'How each source is calculated') }}</p>
+            <ol>
+              <li v-for="(row, index) in activeMoneyCard.breakdown.rows" :key="'detail-' + row.case" :class="row.sign">
+                <span class="pending-source-detail__badge">{{ index + 1 }}</span>
+                <div>
+                  <b>{{ row.case }}</b>
+                  <p>{{ row.basis }}</p>
+                </div>
+              </li>
+            </ol>
+          </div>
+        </template>
+
+        <!-- 本项整体口径：金额含义、公式、为什么这样算，始终显示 -->
+        <div class="summary-explain__body">
+          <p class="summary-explain__lead">{{ activeMoneyCard.meaning }}</p>
+          <p class="summary-explain__formula">{{ activeMoneyCard.formula }}</p>
+          <p class="summary-explain__why">{{ activeMoneyCard.why }}</p>
+        </div>
+
         <table v-if="activeMoneyCard.example" class="summary-explain__example">
           <thead>
             <tr>
@@ -148,20 +216,6 @@
           </tbody>
         </table>
         <p v-if="activeMoneyCard.example" class="summary-explain__note">{{ activeMoneyCard.example.note }}</p>
-        <p v-if="activeMoneyCard.breakdown" class="summary-explain__why">{{ text('本项金额按下列四种产生差额的来源拆分。', 'This amount is split into the four sources that produce a difference.') }}</p>
-        <div v-if="activeMoneyCard.breakdown" class="pending-source-grid">
-          <div
-            v-for="row in activeMoneyCard.breakdown.rows"
-            :key="row.case"
-            class="pending-source-card"
-            :class="row.sign"
-          >
-            <span>{{ row.case }}</span>
-            <strong>{{ money(row.amount) }}</strong>
-            <small>{{ row.basis }}</small>
-          </div>
-        </div>
-        <p v-if="activeMoneyCard.breakdown" class="summary-explain__note">{{ activeMoneyCard.breakdown.note }}</p>
       </div>
 
       <el-table :data="rows" border stripe class="overview-table">
@@ -642,7 +696,7 @@
 <script setup name="SupplierSettlement">
 import { computed, getCurrentInstance, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
-import { InfoFilled } from '@element-plus/icons-vue'
+import { Coin, InfoFilled, RefreshLeft, Van, WarningFilled } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
 import { supplierDisplayName } from '@/utils/supplier'
 import { listPlatformOrders } from '@/api/wms/platformOrder'
@@ -1003,6 +1057,24 @@ const salesCards = computed(() => summaryCards.value.filter(card => !card.money 
 const moneyCards = computed(() => summaryCards.value.filter(card => card.money))
 const expandedMoneyKey = ref('')
 const activeMoneyCard = computed(() => moneyCards.value.find(card => card.key === expandedMoneyKey.value) || null)
+
+/** 待结算总额的正负，用来决定总额数字的颜色。 */
+const pendingTotalSign = computed(() => {
+    const value = Number(activeMoneyCard.value?.value) || 0
+    return value > 0 ? 'is-plus' : value < 0 ? 'is-minus' : 'is-zero'
+  })
+/** 每一项占本项绝对值的比例，用来画顶部的占比条。 */
+function pendingShare(amount) {
+  const rows = activeMoneyCard.value?.breakdown?.rows || []
+  const total = rows.reduce((sum, row) => sum + Math.abs(Number(row.amount) || 0), 0)
+  if (total <= 0) return 0
+  return Math.round(Math.abs(Number(amount) || 0) / total * 1000) / 10
+}
+/** 四种来源配不同图标：应付类用发货/部分结算，抵扣类用退货/警示。 */
+function pendingSourceIcon(sign, index) {
+  if (sign === 'is-minus') return index === 2 ? 'WarningFilled' : 'RefreshLeft'
+  return index === 0 ? 'Van' : 'Coin'
+}
 
 function onMoneyCardClick(card) {
   expandedMoneyKey.value = card.key
@@ -1945,53 +2017,222 @@ onMounted(async () => {
 .pending-source-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 4px;
+  gap: 12px;
+  margin-top: 12px;
 }
 
-.pending-source-card {
-  min-height: 92px;
-  padding: 12px 14px;
+/* 顶部结论：总额 + 四来源占比条 */
+.pending-total {
+  margin: 4px 0 4px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--el-bg-color);
   border: 1px solid var(--card-border);
-  border-radius: 8px;
+}
+.pending-total__main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pending-total__main span { color: var(--el-text-color-secondary); font-size: 13px; }
+.pending-total__main strong {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.pending-total__main strong.is-plus { color: var(--el-color-warning); }
+.pending-total__main strong.is-minus { color: var(--el-color-danger); }
+.pending-total__main strong.is-zero { color: var(--el-color-success); }
+.pending-total__bar {
+  display: flex;
+  height: 10px;
+  margin-top: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--el-fill-color-light);
+}
+.pending-total__seg { display: block; height: 100%; }
+.pending-total__seg.is-plus { background: linear-gradient(90deg, #f7c86b, #e6a23c); }
+.pending-total__seg.is-minus { background: linear-gradient(90deg, #f0a3a3, #f56c6c); }
+.pending-total__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 10px 0 0;
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pending-total__legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.pending-total__legend-item i {
+  width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex: none;
+}
+.pending-total__legend-item.is-plus i { background: #e6a23c; }
+.pending-total__legend-item.is-minus i { background: #f56c6c; }
+
+/* 四种来源卡：编号 + 图标 + 名称 + 金额 + 占比/判定依据 */
+.pending-source-card {
+  position: relative;
+  padding: 12px 14px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
   background: var(--el-bg-color);
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+.pending-source-card__head {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px;
 }
-
-.pending-source-card span {
-  color: var(--el-text-color-secondary);
+/* 醒目的圆形编号：白字实心，颜色跟卡片正负一致 */
+.pending-source-card__badge {
+  width: 24px; height: 24px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
+  color: #fff; line-height: 1; flex: none;
+  box-shadow: 0 2px 6px rgba(16, 24, 40, 0.16);
+}
+.pending-source-card.is-plus .pending-source-card__badge { background: linear-gradient(135deg, #f7c86b, #e6a23c); }
+.pending-source-card.is-minus .pending-source-card__badge { background: linear-gradient(135deg, #f79595, #f56c6c); }
+.pending-source-card__icon { color: var(--el-text-color-secondary); }
+.pending-source-card__label {
+  color: var(--el-text-color-primary);
   font-size: 13px;
-  line-height: 1.4;
+  font-weight: 600;
+  line-height: 1.45;
 }
-
-.pending-source-card strong {
-  font-size: 20px;
+.pending-source-card__amount {
+  font-size: 21px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.pending-source-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px dashed var(--card-border);
+}
+.pending-source-card__share {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--el-fill-color);
+  color: var(--el-text-color-secondary);
+  font-size: 11px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-
-.pending-source-card small {
+.pending-source-card__basis {
   color: var(--el-text-color-secondary);
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 .pending-source-card.is-plus {
   border-left: 4px solid var(--el-color-warning);
+  background: linear-gradient(180deg, rgba(230, 162, 60, 0.06), transparent 70%);
 }
-
-.pending-source-card.is-plus strong {
+.pending-source-card.is-plus strong,
+.pending-source-card.is-plus .pending-source-card__amount {
   color: var(--el-color-warning);
 }
+.pending-source-card.is-plus .pending-source-card__icon { color: var(--el-color-warning); }
 
 .pending-source-card.is-minus {
   border-left: 4px solid var(--el-color-danger);
+  background: linear-gradient(180deg, rgba(245, 108, 108, 0.06), transparent 70%);
 }
-
-.pending-source-card.is-minus strong {
+.pending-source-card.is-minus strong,
+.pending-source-card.is-minus .pending-source-card__amount {
   color: var(--el-color-danger);
+}
+.pending-source-card.is-minus .pending-source-card__icon { color: var(--el-color-danger); }
+
+/* 详细算法折叠，默认收起，避免一打开就是一大段文字 */
+.summary-explain__details {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--card-border);
+  border-radius: 8px;
+  background: var(--el-bg-color);
+}
+.summary-explain__details > summary {
+  cursor: pointer;
+  color: var(--el-text-color-primary);
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+}
+.summary-explain__details > summary::-webkit-details-marker { display: none; }
+.summary-explain__details > summary::before {
+  content: '▸';
+  display: inline-block;
+  margin-right: 6px;
+  color: var(--el-text-color-secondary);
+  transition: transform 0.15s ease;
+}
+.summary-explain__details[open] > summary::before { transform: rotate(90deg); }
+.summary-explain__details > .summary-explain__formula:first-of-type { margin-top: 10px; }
+
+/* 每类来源的算法说明：编号与上面的卡片一致 */
+.pending-source-detail {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--card-border);
+}
+.pending-source-detail__title {
+  margin: 0 0 10px;
+  color: var(--el-text-color-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+.pending-source-detail ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+}
+.pending-source-detail li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.pending-source-detail li > div { min-width: 0; }
+.pending-source-detail__badge {
+  flex: none;
+  width: 20px; height: 20px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: #fff; line-height: 1;
+}
+.pending-source-detail li.is-plus .pending-source-detail__badge { background: #e6a23c; }
+.pending-source-detail li.is-minus .pending-source-detail__badge { background: #f56c6c; }
+.pending-source-detail li b {
+  display: block;
+  color: var(--el-text-color-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.pending-source-detail li p {
+  margin: 2px 0 0;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+@media (max-width: 1200px) {
+  .pending-source-detail ol { grid-template-columns: 1fr; }
 }
 
 .item-cell {

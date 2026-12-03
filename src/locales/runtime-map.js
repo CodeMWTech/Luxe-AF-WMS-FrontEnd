@@ -1981,6 +1981,29 @@ Object.assign(zhToEnMap, {
   当前账号不能查看商品图片: 'This account cannot view item images',
 })
 
+Object.assign(zhToEnMap, {
+  库存状态占比: 'Status mix',
+  直播间对比: 'Live room comparison',
+  已售出数量排名: 'Sold quantity ranking',
+  售罄率排名: 'Sell-through ranking',
+  实际利润: 'Actual profit',
+  在库成本: 'In-stock cost',
+  价格区间分布: 'Price bands',
+  按数量: 'By quantity',
+  按金额: 'By amount',
+  横向: 'Horizontal',
+  竖向: 'Vertical',
+  不限分类: 'All categories',
+  '单分类 · 看品牌': 'One category · brands',
+  多分类: 'Several categories',
+  只显示有数据: 'With data only',
+  '全部直播间 · 全部分类 · 全部品牌 · 全部时间': 'All live rooms · all categories · all brands · all time',
+  统计区间: 'Date range',
+  'SKU 定位': 'Find SKU',
+  请选择一个分类: 'Select one category',
+  请选择一个或多个分类: 'Select one or more categories',
+})
+
 Object.assign(zhToEnMap, livePayrollMessages)
 
 const replacerKeys = Object.keys(zhToEnMap).sort((a, b) => b.length - a.length)
