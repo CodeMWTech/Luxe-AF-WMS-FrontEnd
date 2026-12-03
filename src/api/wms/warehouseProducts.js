@@ -8,6 +8,8 @@ export const warehouseProductRoomSnapshots = params => request({ url: `${base}/r
 export const warehouseProductFilterCounts = params => request({ url: `${base}/filter-counts`, method: 'get', params })
 export const warehouseProductBrandCounts = params => request({ url: `${base}/brand-counts`, method: 'get', params })
 export const warehouseProductBrandSplit = params => request({ url: `${base}/brand-split`, method: 'get', params })
+export const warehouseProductCategorySplit = params => request({ url: `${base}/category-split`, method: 'get', params })
+export const warehouseProductPriceBands = params => request({ url: `${base}/price-bands`, method: 'get', params })
 export const warehouseProductCategoryCounts = params => request({ url: `${base}/category-counts`, method: 'get', params })
 export const warehouseProductDetails = params => request({ url: `${base}/details`, method: 'get', params })
 export const warehouseProductPage = (status, params) => request({ url: `${base}/${status}`, method: 'get', params })

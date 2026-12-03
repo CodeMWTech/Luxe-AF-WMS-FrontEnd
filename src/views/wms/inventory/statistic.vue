@@ -399,7 +399,9 @@
         <template v-if="queryType === 'warehouse'">
           <el-table-column :label="tr('仓库')" prop="warehouseGroupKey" min-width="240" align="center" show-overflow-tooltip>
             <template #default="{ row }">
-              <div>{{ getWarehouseName(row) }}</div>
+              <div>
+                <strong v-if="warehouseRoomLabel(row)" class="warehouse-location__room">{{ warehouseRoomLabel(row) }}</strong>{{ warehouseNameRest(row) }}
+              </div>
               <div>{{ tr('一级仓库商品总数') }}：{{ getWarehouseSummaryQuantity(row) }}</div>
               <div v-if="showCost">{{ tr('一级仓库商品总价') }}：{{ formatMoney(getWarehouseSummaryAmount(row)) }}</div>
             </template>
@@ -541,7 +543,7 @@
           </el-table-column>
           <el-table-column :label="tr('仓库')" prop="skuWarehouseGroupKey" :min-width="isEn ? 112 : 80" align="center" show-overflow-tooltip>
             <template #default="{ row }">
-              {{ getWarehouseName(row) }}
+              <strong v-if="warehouseRoomLabel(row)" class="warehouse-location__room">{{ warehouseRoomLabel(row) }}</strong>{{ warehouseNameRest(row) }}
             </template>
           </el-table-column>
           <el-table-column v-if="showField('supplier')" :label="tr('供应商')" :min-width="isEn ? 140 : 120" align="center" show-overflow-tooltip>
@@ -1435,6 +1437,25 @@ function getWarehouseName(row) {
   return row?.warehouseName || '-'
 }
 
+function warehouseNameParts(row) {
+  const room = String(row?.roomName || '').trim()
+  const root = String(row?.rootWarehouseName || '').trim()
+  const full = String(row?.warehouseName || row?.locationName || '').trim()
+  if (room && root) return { room, rest: ` / ${root}` }
+  const sep = ' / '
+  const at = full.indexOf(sep)
+  if (at > 0) return { room: full.slice(0, at), rest: full.slice(at) }
+  return { room: '', rest: full || '-' }
+}
+
+function warehouseRoomLabel(row) {
+  return warehouseNameParts(row).room
+}
+
+function warehouseNameRest(row) {
+  return warehouseNameParts(row).rest
+}
+
 function getItemName(row) {
   return row?.itemName || '-'
 }
@@ -2196,7 +2217,17 @@ function handleBatchExportPdf() {
       { key: 'itemName', label: tr('商品名称'), render: row => escapeHtml(row.itemName || '--') },
       { key: 'skuCode', label: tr('SKU编号'), render: row => escapeHtml(row.skuCode || '--') },
       { key: 'supplier', label: tr('供应商'), render: row => escapeHtml(formatSupplierName(row)) },
-      { key: 'warehouse', label: tr('仓库'), render: row => escapeHtml(row.warehouseName || '--') },
+      {
+        key: 'warehouse',
+        label: tr('仓库'),
+        render: row => {
+          const parts = warehouseNameParts(row)
+          if (!parts.room && parts.rest === '-') return escapeHtml('--')
+          return parts.room
+            ? `<strong>${escapeHtml(parts.room)}</strong>${escapeHtml(parts.rest)}`
+            : escapeHtml(parts.rest)
+        }
+      },
       { key: 'quantity', label: tr('库存数量'), className: 'number-cell', render: row => row.quantity != null ? escapeHtml(row.quantity) : '--' },
       { key: 'firstActualReceiptTime', label: tr('首次入库时间'), render: row => escapeHtml(formatTime(row.firstActualReceiptTime)) },
       { key: 'receiptTime', label: tr('本库位首次入库时间'), render: row => escapeHtml(formatTime(row.receiptTime)) },
@@ -2576,6 +2607,10 @@ onActivated(() => {
 }
 .page-title {
   font-size: large;
+}
+
+.warehouse-location__room {
+  font-weight: 700;
 }
 
 .sku-count-label {

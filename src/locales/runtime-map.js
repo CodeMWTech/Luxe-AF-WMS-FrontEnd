@@ -869,6 +869,8 @@ const zhToEnMap = {
   厘米: 'cm',
   长宽高: 'Dimensions',
   销售价: 'Selling Price',
+  单个商品成本价: 'Cost price per item',
+  单个商品销售价: 'Selling price per item',
   '填写成本价后，系统会按成本价 × 1.8 自动计算销售价（保留两位小数）；也可以自行改成更高价格。': 'After you enter the cost price, selling price is auto-filled as cost × 1.8 (2 decimals). You can also enter a higher amount.',
   展开全文: 'Show full text',
   最低: 'Min',
