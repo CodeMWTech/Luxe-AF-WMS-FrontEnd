@@ -270,19 +270,86 @@
       :close-on-click-modal="false"
     >
       <div v-loading="smartCheckLoading || smartConfirmLoading" class="smart-check-report">
-        <div class="smart-report-subtitle">{{ smartReportSubtitle }}</div>
-        <div class="smart-summary-grid">
-          <div class="smart-summary-card shortage">
+        <div class="report-head">
+          <div class="report-subtitle">{{ smartReportSubtitle }}</div>
+        </div>
+        <div class="summary-grid">
+          <div class="summary-card shortage">
             <div class="summary-label">{{ isEn ? 'Shortage' : '缺少（盘亏/未盘到）' }}</div>
             <div class="summary-value">{{ smartCheckReport?.shortageCount || 0 }}</div>
+            <div class="summary-foot">
+              {{ isEn ? 'Mismatch' : '其中库位差异' }} {{ smartBreakdown.mismatchShortageCount }}
+              <span class="summary-divider">/</span>
+              {{ isEn ? 'Actual' : '实际缺少' }} {{ smartBreakdown.actualShortageCount }}
+            </div>
           </div>
-          <div class="smart-summary-card surplus">
+          <div class="summary-card surplus">
             <div class="summary-label">{{ isEn ? 'Surplus' : '多了（盘盈/多盘出）' }}</div>
             <div class="summary-value">{{ smartCheckReport?.surplusCount || 0 }}</div>
+            <div class="summary-foot">
+              {{ isEn ? 'Mismatch' : '其中库位差异' }} {{ smartBreakdown.mismatchSurplusCount }}
+              <span class="summary-divider">/</span>
+              {{ isEn ? 'Actual' : '实际多了' }} {{ smartBreakdown.actualSurplusCount }}
+            </div>
           </div>
-          <div class="smart-summary-card matched">
+          <div class="summary-card matched">
             <div class="summary-label">{{ isEn ? 'Matched' : '数量一致' }}</div>
             <div class="summary-value">{{ smartCheckReport?.matchedCount || 0 }}</div>
+            <div class="summary-foot">{{ isEn ? 'No action needed' : '无需处理' }}</div>
+          </div>
+          <div
+            class="summary-card mismatch"
+            :class="{ active: smartAnalysisView === 'mismatch' }"
+            @click="switchSmartAnalysisView('mismatch')"
+          >
+            <div class="summary-label">{{ isEn ? 'Location mismatch SKUs' : '库位差异（合计一致）' }}</div>
+            <div class="summary-value">{{ smartBreakdown.mismatchSkuCount }}</div>
+            <div class="summary-foot link">{{ isEn ? 'View location pairing' : '查看库位对应关系' }}</div>
+          </div>
+        </div>
+
+        <div class="breakdown-bar">
+          <div class="breakdown-row">
+            <span class="breakdown-name shortage">{{ isEn ? 'Shortage' : '缺少' }} {{ smartCheckReport?.shortageCount || 0 }}</span>
+            <span class="breakdown-eq">=</span>
+            <span class="breakdown-part mismatch">{{ isEn ? 'Location mismatch' : '库位差异' }} {{ smartBreakdown.mismatchShortageCount }}</span>
+            <span class="breakdown-eq">+</span>
+            <span class="breakdown-part actual">{{ isEn ? 'Actual shortage' : '实际缺少' }} {{ smartBreakdown.actualShortageCount }}</span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-name surplus">{{ isEn ? 'Surplus' : '多了' }} {{ smartCheckReport?.surplusCount || 0 }}</span>
+            <span class="breakdown-eq">=</span>
+            <span class="breakdown-part mismatch">{{ isEn ? 'Location mismatch' : '库位差异' }} {{ smartBreakdown.mismatchSurplusCount }}</span>
+            <span class="breakdown-eq">+</span>
+            <span class="breakdown-part actual">{{ isEn ? 'Actual surplus' : '实际多了' }} {{ smartBreakdown.actualSurplusCount }}</span>
+          </div>
+        </div>
+
+        <div class="view-toolbar">
+          <el-radio-group v-model="smartAnalysisView" size="default" @change="handleSmartAnalysisViewChange">
+            <el-radio-button label="sku">{{ isEn ? 'SKU Summary' : 'SKU汇总' }}</el-radio-button>
+            <el-radio-button label="location">{{ isEn ? 'By Location' : '库位明细' }}</el-radio-button>
+            <el-radio-button label="mismatch">{{ isEn ? 'Location Pairs' : '库位差异' }}</el-radio-button>
+          </el-radio-group>
+          <div class="view-toolbar-right">
+            <el-select
+              v-if="smartAnalysisView === 'sku'"
+              v-model="smartStatusFilter"
+              multiple
+              collapse-tags
+              collapse-tags-tooltip
+              clearable
+              size="default"
+              :placeholder="isEn ? 'All statuses' : '全部状态'"
+              class="status-filter"
+              @change="handleSmartStatusFilterChange"
+            >
+              <el-option :label="isEn ? 'Location mismatch' : '库位差异'" value="LOCATION_MISMATCH" />
+              <el-option :label="isEn ? 'Actual shortage' : '实际缺少'" value="NET_SHORTAGE" />
+              <el-option :label="isEn ? 'Actual surplus' : '实际多了'" value="NET_SURPLUS" />
+              <el-option :label="isEn ? 'Matched' : '数量一致'" value="MATCHED" />
+            </el-select>
+            <span class="view-hint">{{ smartViewHint }}</span>
           </div>
         </div>
         <el-table
@@ -290,25 +357,74 @@
           class="smart-report-table"
           height="520"
           border
+          row-key="rowKey"
           :row-class-name="getSmartReportRowClass"
         >
+          <el-table-column v-if="smartAnalysisView === 'mismatch'" type="expand">
+            <template #default="{ row }">
+              <div class="mismatch-location-wrap">
+                <div class="mismatch-location-title">{{ isEn ? 'Location pairing' : '同一 SKU 的库位对应' }}</div>
+                <el-table :data="row.locationRows || []" border size="small">
+                  <el-table-column :label="isEn ? 'Source Location' : '来源仓库'" min-width="220" show-overflow-tooltip>
+                    <template #default="scope">{{ getDetailWarehouseName(scope.row) || '-' }}</template>
+                  </el-table-column>
+                  <el-table-column :label="isEn ? 'System Qty' : '系统库存'" align="right" width="110">
+                    <template #default="scope">{{ formatQuantity(scope.row.systemQuantity ?? getActualQuantity(scope.row)) }}</template>
+                  </el-table-column>
+                  <el-table-column :label="isEn ? 'Counted Qty' : '实盘数'" align="right" width="110">
+                    <template #default="scope">{{ formatQuantity(scope.row.countedQuantity ?? getCountedQuantity(scope.row)) }}</template>
+                  </el-table-column>
+                  <el-table-column :label="isEn ? 'Difference' : '差值'" align="right" width="90">
+                    <template #default="scope">{{ scope.row.differenceDisplay || formatDifference(scope.row.difference) }}</template>
+                  </el-table-column>
+                  <el-table-column :label="isEn ? 'Status' : '状态'" width="90">
+                    <template #default="scope">{{ getSmartReportStatusText(scope.row) }}</template>
+                  </el-table-column>
+                </el-table>
+              </div>
+            </template>
+          </el-table-column>
           <el-table-column label="SKU" prop="skuCode" min-width="140" show-overflow-tooltip>
             <template #default="{ row }">{{ row.skuCode || row.skuId || '-' }}</template>
           </el-table-column>
-          <el-table-column :label="isEn ? 'Item Name' : '商品名'" prop="itemName" min-width="240" show-overflow-tooltip>
+          <el-table-column :label="isEn ? 'Item Name' : '商品名'" prop="itemName" min-width="200" show-overflow-tooltip>
             <template #default="{ row }">{{ row.itemName || '-' }}</template>
           </el-table-column>
-          <el-table-column :label="isEn ? 'System Qty' : '系统库存'" align="right" min-width="120">
+          <el-table-column
+            v-if="smartAnalysisView !== 'mismatch'"
+            :label="smartAnalysisView === 'sku' ? (isEn ? 'Locations' : '涉及库位') : (isEn ? 'Source Location' : '来源仓库')"
+            min-width="180"
+            show-overflow-tooltip
+          >
+            <template #default="{ row }">{{ getReportLocationText(row) }}</template>
+          </el-table-column>
+          <el-table-column
+            v-if="smartAnalysisView === 'mismatch'"
+            :label="isEn ? 'Location Pairing' : '对应关系'"
+            min-width="360"
+          >
+            <template #default="{ row }">
+              <div class="correspondence-text">{{ row.correspondence || getSmartAnalysisText(row) }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column :label="isEn ? 'System Qty' : '系统库存'" align="right" min-width="110">
             <template #default="{ row }">{{ formatQuantity(row.systemQuantity) }}</template>
           </el-table-column>
-          <el-table-column :label="isEn ? 'Counted Qty' : '实盘数'" align="right" min-width="120">
+          <el-table-column :label="isEn ? 'Counted Qty' : '实盘数'" align="right" min-width="110">
             <template #default="{ row }">{{ formatQuantity(row.countedQuantity) }}</template>
           </el-table-column>
           <el-table-column :label="isEn ? 'Difference' : '差值'" align="right" min-width="100">
-            <template #default="{ row }">{{ row.differenceDisplay || formatDifference(row.difference) }}</template>
+            <template #default="{ row }">
+              <span class="diff-badge" :class="getDiffBadgeClass(row)">{{ row.differenceDisplay || formatDifference(row.difference) }}</span>
+            </template>
           </el-table-column>
-          <el-table-column :label="isEn ? 'Status' : '状态'" min-width="120">
-            <template #default="{ row }">{{ getSmartReportStatusText(row) }}</template>
+          <el-table-column v-if="smartAnalysisView !== 'mismatch'" :label="isEn ? 'Status' : '状态'" min-width="120">
+            <template #default="{ row }">
+              <span class="status-pill" :class="getStatusPillClass(row)">{{ getSmartReportStatusText(row) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="smartAnalysisView !== 'mismatch'" :label="isEn ? 'Analysis' : '分析'" min-width="180" show-overflow-tooltip>
+            <template #default="{ row }">{{ getSmartAnalysisText(row) }}</template>
           </el-table-column>
         </el-table>
         <el-row>
@@ -402,9 +518,37 @@ const smartReportQuery = ref({
   pageNum: 1,
   pageSize: 20
 })
+const smartAnalysisView = ref('sku')
+const smartStatusFilter = ref([])
+const smartReportAllDetails = ref([])
 const { queryParams } = toRefs(data);
 const tr = (text) => translateByMap(text, settingsStore.language || 'zh-cn')
 const isEn = computed(() => (settingsStore.language || 'zh-cn') === 'en')
+const smartViewHint = computed(() => {
+  if (smartAnalysisView.value === 'mismatch') {
+    return isEn.value
+      ? 'Only SKUs whose total quantity matches but locations conflict'
+      : '只显示合计数量对得上、但库位不一致、需要调货的 SKU'
+  }
+  if (smartAnalysisView.value === 'sku') {
+    return isEn.value ? 'One row per SKU with total quantity' : '每个 SKU 一行，按全部库位合计'
+  }
+  return isEn.value ? 'One row per location, same as the original stocktake' : '每个库位一行，与盘库原始结果一致'
+})
+
+const smartBreakdown = computed(() => {
+  if (smartReportAllDetails.value.length) {
+    return computeReportBreakdown(smartReportAllDetails.value)
+  }
+  const report = smartCheckReport.value || {}
+  return {
+    mismatchSkuCount: Number(report.locationMismatchSkuCount || 0),
+    mismatchShortageCount: Number(report.shortageFromMismatchCount || 0),
+    mismatchSurplusCount: Number(report.surplusFromMismatchCount || 0),
+    actualShortageCount: Number(report.actualShortageCount ?? Math.max((report.shortageCount || 0) - (report.shortageFromMismatchCount || 0), 0)),
+    actualSurplusCount: Number(report.actualSurplusCount ?? Math.max((report.surplusCount || 0) - (report.surplusFromMismatchCount || 0), 0))
+  }
+})
 const formLabelWidth = computed(() => '80px')
 const translatedCheckStatusOptions = computed(() => (wms_check_status.value || []).map(it => ({ ...it, label: tr(it.label) })))
 const skuFindCountText = computed(() => {
@@ -628,6 +772,9 @@ function formatStocktakeRemark(remark) {
 }
 
 function getSmartReportStatusText(row) {
+  if (row?.analysisType === 'LOCATION_MISMATCH') {
+    return isEn.value ? 'Location mismatch' : '库位差异'
+  }
   if (isEn.value) {
     if (row.status === 'SHORTAGE') return 'Shortage'
     if (row.status === 'SURPLUS') return 'Surplus'
@@ -664,7 +811,10 @@ async function confirmSmartSnapshotDate() {
       snapshotDate: smartSnapshotDate.value
     })
     smartCheckReport.value = res.data
+    smartReportAllDetails.value = []
     smartReportSource.value = 'preview'
+    smartAnalysisView.value = 'sku'
+    smartStatusFilter.value = []
     resetSmartReportPagination()
     await loadSmartReportDetails()
     smartSnapshotDateVisible.value = false
@@ -701,8 +851,12 @@ async function handleViewSmartReport(row) {
   smartCheckLoading.value = true
   try {
     const orderRes = await getCheckOrder(row.id)
-    smartCheckReport.value = buildSmartReportFromOrder(orderRes.data || row)
+    const order = orderRes.data || row
+    smartReportAllDetails.value = order.details || []
+    smartCheckReport.value = buildSmartReportFromOrder(order)
     smartReportSource.value = 'audit'
+    smartAnalysisView.value = 'sku'
+    smartStatusFilter.value = []
     resetSmartReportPagination()
     await loadSmartReportDetails()
     smartReportVisible.value = true
@@ -713,22 +867,34 @@ async function handleViewSmartReport(row) {
 
 async function loadSmartReportDetails() {
   const report = smartCheckReport.value
-  if (!report || (smartReportSource.value === 'preview' && !report.previewToken)) {
+  if (!report || (smartReportSource.value === 'preview' && !report.previewToken && !smartReportAllDetails.value.length)) {
     smartReportRows.value = []
     smartReportTotal.value = 0
     return
   }
   smartCheckLoading.value = true
   try {
+    if (smartReportAllDetails.value.length) {
+      let allRows = buildSmartAnalysisRows(smartReportAllDetails.value, smartAnalysisView.value)
+      allRows = applySmartStatusFilter(allRows)
+      const pageNum = smartReportQuery.value.pageNum || 1
+      const pageSize = smartReportQuery.value.pageSize || 20
+      const from = (pageNum - 1) * pageSize
+      smartReportRows.value = allRows.slice(from, from + pageSize)
+      smartReportTotal.value = allRows.length
+      return
+    }
     const query = {
       pageNum: smartReportQuery.value.pageNum,
       pageSize: smartReportQuery.value.pageSize,
-      haveProfitAndLoss: false
+      haveProfitAndLoss: false,
+      analysisView: smartAnalysisView.value
     }
-    const response = smartReportSource.value === 'preview'
-      ? await smartCheckPreviewDetails(report.previewToken, query)
-      : await listByCheckOrderId(report.orderId, query)
-    const rows = getResponseRows(response).map(buildSmartReportRow).filter(row => !isZeroQuantityMatched(row))
+    const response = await smartCheckPreviewDetails(report.previewToken, query)
+    const rows = applySmartStatusFilter(
+      getResponseRows(response).map(buildSmartReportRow)
+        .filter(row => smartAnalysisView.value === 'mismatch' || !isZeroQuantityMatched(row))
+    )
     smartReportRows.value = rows
     smartReportTotal.value = Number(response?.total ?? response?.data?.total ?? rows.length)
   } finally {
@@ -742,17 +908,200 @@ function resetSmartReportPagination() {
   smartReportTotal.value = 0
 }
 
+function handleSmartAnalysisViewChange() {
+  resetSmartReportPagination()
+  loadSmartReportDetails()
+}
+
+function switchSmartAnalysisView(view) {
+  if (smartAnalysisView.value === view) {
+    return
+  }
+  smartAnalysisView.value = view
+  handleSmartAnalysisViewChange()
+}
+
+function applySmartStatusFilter(rows) {
+  const selected = smartStatusFilter.value || []
+  if (!selected.length) {
+    return rows
+  }
+  return rows.filter(row => selected.includes(row.analysisType))
+}
+
+function handleSmartStatusFilterChange() {
+  resetSmartReportPagination()
+  loadSmartReportDetails()
+}
+
+function skuGroupKey(row) {
+  return row?.skuId || row?.skuCode || ''
+}
+
+function describeSkuGroup(group) {
+  const shortageParts = []
+  const surplusParts = []
+  const locationNames = []
+  let systemTotal = 0
+  let countedTotal = 0
+  const diffRows = []
+  for (const item of group) {
+    systemTotal += Number(item.systemQuantity || 0)
+    countedTotal += Number(item.countedQuantity || 0)
+    const name = getDetailWarehouseName(item) || item.warehouseName
+    if (name && !locationNames.includes(name)) locationNames.push(name)
+    const difference = Number(item.difference || 0)
+    if (difference === 0) continue
+    diffRows.push(item)
+    const abs = Math.abs(difference)
+    const piece = `${name || '-'} ${difference < 0 ? '盘亏' : '盘盈'} ${abs}（系统${formatQuantity(item.systemQuantity)} / 实盘${formatQuantity(item.countedQuantity)}）`
+    if (difference < 0) shortageParts.push(piece)
+    else surplusParts.push(piece)
+  }
+  const net = countedTotal - systemTotal
+  const isMismatch = net === 0 && shortageParts.length && surplusParts.length
+  let correspondence = ''
+  if (shortageParts.length && surplusParts.length) {
+    correspondence = `${shortageParts.join('；')}  ↔  ${surplusParts.join('；')}`
+  } else {
+    correspondence = [...shortageParts, ...surplusParts].join('；')
+  }
+  return {
+    group,
+    first: group[0],
+    systemTotal,
+    countedTotal,
+    net,
+    isMismatch,
+    correspondence,
+    locationNames,
+    diffRows,
+    shortageRowCount: group.filter(item => Number(item.difference || 0) < 0).length,
+    surplusRowCount: group.filter(item => Number(item.difference || 0) > 0).length
+  }
+}
+
+function collectSkuGroups(details) {
+  const locationRows = (details || [])
+    .map(detail => buildSmartReportRow(detail))
+    .filter(row => !isZeroQuantityMatched(row))
+  const grouped = new Map()
+  for (const row of locationRows) {
+    const key = skuGroupKey(row)
+    if (!key) continue
+    if (!grouped.has(key)) grouped.set(key, [])
+    grouped.get(key).push(row)
+  }
+  const skuGroups = []
+  grouped.forEach(group => skuGroups.push(describeSkuGroup(group)))
+  return { locationRows, skuGroups }
+}
+
+function computeReportBreakdown(details) {
+  const { skuGroups } = collectSkuGroups(details)
+  const result = {
+    mismatchSkuCount: 0,
+    mismatchShortageCount: 0,
+    mismatchSurplusCount: 0,
+    actualShortageCount: 0,
+    actualSurplusCount: 0
+  }
+  skuGroups.forEach(group => {
+    if (group.isMismatch) {
+      result.mismatchSkuCount += 1
+      result.mismatchShortageCount += group.shortageRowCount
+      result.mismatchSurplusCount += group.surplusRowCount
+    } else {
+      result.actualShortageCount += group.shortageRowCount
+      result.actualSurplusCount += group.surplusRowCount
+    }
+  })
+  return result
+}
+
+function buildSmartAnalysisRows(details, view) {
+  const { locationRows, skuGroups } = collectSkuGroups(details)
+  const mismatchMeta = new Map()
+  skuGroups.forEach(group => {
+    const key = skuGroupKey(group.first)
+    if (key) mismatchMeta.set(key, group)
+  })
+  if (view === 'location') {
+    return locationRows.map(row => {
+      const meta = mismatchMeta.get(skuGroupKey(row))
+      if (meta?.isMismatch) {
+        return {
+          ...row,
+          analysisType: 'LOCATION_MISMATCH',
+          analysisText: '库位差异（需调货）',
+          correspondence: meta.correspondence
+        }
+      }
+      if (Number(row.difference || 0) < 0) {
+        return { ...row, analysisType: 'NET_SHORTAGE', analysisText: '实际缺少' }
+      }
+      if (Number(row.difference || 0) > 0) {
+        return { ...row, analysisType: 'NET_SURPLUS', analysisText: '实际多了' }
+      }
+      return { ...row, analysisText: row.analysisText || '数量一致' }
+    })
+  }
+  const summaryRows = []
+  skuGroups.forEach((meta) => {
+    const first = meta.first
+    const isMismatch = meta.isMismatch
+    if (view === 'mismatch' && !isMismatch) {
+      return
+    }
+    const analysisType = isMismatch ? 'LOCATION_MISMATCH' : (meta.net < 0 ? 'NET_SHORTAGE' : meta.net > 0 ? 'NET_SURPLUS' : 'MATCHED')
+    const analysisText = isMismatch
+      ? '库位差异（数量合计一致，疑似未调货）'
+      : (meta.net < 0 ? '实际缺少' : meta.net > 0 ? '实际多了' : '数量一致')
+    summaryRows.push({
+      rowKey: `sku-${first.skuId || first.skuCode}`,
+      skuId: first.skuId,
+      skuCode: first.skuCode,
+      itemName: first.itemName,
+      warehouseName: meta.locationNames.join('；'),
+      locationNames: meta.locationNames.join('；'),
+      correspondence: meta.correspondence,
+      locationRows: meta.diffRows,
+      analysisType,
+      analysisText,
+      systemQuantity: meta.systemTotal,
+      countedQuantity: meta.countedTotal,
+      difference: meta.net,
+      differenceDisplay: formatDifference(meta.net),
+      status: isMismatch || meta.net === 0 ? 'MATCHED' : (meta.net < 0 ? 'SHORTAGE' : 'SURPLUS'),
+      remark: meta.correspondence || analysisText
+    })
+  })
+  return summaryRows
+}
+
 function buildSmartReportRow(detail) {
   const systemQuantity = Number(detail.systemQuantity ?? getActualQuantity(detail))
   const countedQuantity = Number(detail.countedQuantity ?? getCountedQuantity(detail))
   const difference = Number(detail.difference ?? (countedQuantity - systemQuantity))
   const status = detail.status || (difference < 0 ? 'SHORTAGE' : difference > 0 ? 'SURPLUS' : 'MATCHED')
+  const locationRows = (detail.locationRows || []).map((item, index) => {
+    const row = buildSmartReportRow(item)
+    row.rowKey = `${item.skuId || 'sku'}-${item.warehouseId || index}`
+    return row
+  })
   return {
+    rowKey: `${detail.skuId || 'sku'}-${detail.warehouseId || 'all'}-${detail.skuCode || ''}`,
     skuId: detail.skuId,
     warehouseId: detail.warehouseId,
     inventoryId: detail.inventoryId,
     skuCode: detail.skuCode || getDetailSkuCode(detail),
     itemName: detail.itemName || getDetailItemName(detail),
+    warehouseName: detail.warehouseName,
+    locationNames: detail.locationNames,
+    correspondence: detail.correspondence,
+    locationRows,
+    analysisType: detail.analysisType,
+    analysisText: detail.analysisText,
     systemQuantity,
     countedQuantity,
     difference,
@@ -775,6 +1124,7 @@ function buildSmartReportFromOrder(order) {
     shortageCount: summary?.shortageCount || 0,
     surplusCount: summary?.surplusCount || 0,
     matchedCount: summary?.matchedCount || 0,
+    locationMismatchSkuCount: computeReportBreakdown(order?.details).mismatchSkuCount,
     totalDifference: Number(order?.totalQuantity || 0),
     remark: order?.remark,
     details: []
@@ -838,6 +1188,7 @@ async function handlePrint(row) {
       return {
         itemName: getDetailItemName(detail),
         skuCode: getDetailSkuCode(detail) || '-',
+        warehouseName: getDetailWarehouseName(detail) || '-',
         quantity: Number(getActualQuantity(detail)).toFixed(0),
         profitAndLoss: getDifferenceDisplay(detail),
         checkQuantity: Number(getCountedQuantity(detail)).toFixed(0)
@@ -897,23 +1248,29 @@ async function handlePrint(row) {
 
           table td:nth-child(1),
           table th:nth-child(1) {
-            width: 40% !important;
+            width: 28% !important;
             white-space: normal !important;
             word-break: normal !important;
             overflow-wrap: break-word !important;
           }
           table td:nth-child(2),
           table th:nth-child(2) {
-            width: 18% !important;
+            width: 14% !important;
             white-space: nowrap !important;
           }
           table td:nth-child(3),
-          table th:nth-child(3),
+          table th:nth-child(3) {
+            width: 18% !important;
+            white-space: normal !important;
+            word-break: break-all !important;
+          }
           table td:nth-child(4),
           table th:nth-child(4),
           table td:nth-child(5),
-          table th:nth-child(5) {
-            width: 14% !important;
+          table th:nth-child(5),
+          table td:nth-child(6),
+          table th:nth-child(6) {
+            width: 13% !important;
             white-space: nowrap !important;
           }
 
@@ -1061,6 +1418,25 @@ function getDetailSkuCode(row) {
   return row?.skuCode || row?.itemSku?.skuCode || ''
 }
 
+function getDetailWarehouseName(row) {
+  if (row?.warehouseName) return row.warehouseName
+  const warehouseId = row?.warehouseId
+  if (!warehouseId) return ''
+  const warehouse = wmsStore.warehouseMap.get(warehouseId)
+  return warehouse?.locationName || warehouse?.warehouseName || ''
+}
+
+function getReportLocationText(row) {
+  return row?.locationNames || getDetailWarehouseName(row) || '-'
+}
+
+function getSmartAnalysisText(row) {
+  if (smartAnalysisView.value === 'mismatch' && row?.correspondence) return row.correspondence
+  if (row?.analysisText) return tr(row.analysisText)
+  if (row?.analysisType === 'LOCATION_MISMATCH') return tr('库位差异（需调货）')
+  return '-'
+}
+
 function getCountedQuantity(row) {
   return row?.countedQuantity ?? row?.checkQuantity ?? 0
 }
@@ -1091,13 +1467,25 @@ function formatDifference(value) {
 }
 
 function getSmartReportRowClass({ row }) {
-  if (row.status === 'SHORTAGE') {
-    return 'smart-report-shortage'
+  if (row.analysisType === 'LOCATION_MISMATCH') {
+    return 'row-mismatch'
   }
-  if (row.status === 'SURPLUS') {
-    return 'smart-report-surplus'
-  }
-  return 'smart-report-matched'
+  return ''
+}
+
+function getDiffBadgeClass(row) {
+  const difference = Number(row?.difference || 0)
+  if (row?.analysisType === 'LOCATION_MISMATCH' && difference === 0) return 'is-mismatch'
+  if (difference < 0) return 'is-shortage'
+  if (difference > 0) return 'is-surplus'
+  return 'is-zero'
+}
+
+function getStatusPillClass(row) {
+  if (row?.analysisType === 'LOCATION_MISMATCH') return 'is-mismatch'
+  if (row?.status === 'SHORTAGE') return 'is-shortage'
+  if (row?.status === 'SURPLUS') return 'is-surplus'
+  return 'is-matched'
 }
 
 function initLookupOptions() {
@@ -1251,66 +1639,289 @@ onMounted(() => {
 }
 
 .smart-check-dialog .el-dialog__body {
-  padding-top: 8px;
+  padding: 14px 26px 8px;
+}
+
+.smart-check-dialog .el-dialog__header {
+  padding: 20px 26px 6px;
+  margin-right: 0;
+}
+
+.smart-check-dialog .el-dialog__title {
+  font-size: 19px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.smart-check-dialog .el-dialog__footer {
+  padding: 10px 26px 18px;
 }
 
 .smart-check-report {
   min-height: 560px;
+  color: #1f2937;
 }
 
-.smart-report-subtitle {
-  margin-bottom: 22px;
-  color: #48658b;
-  font-size: 16px;
+.report-head {
+  margin-bottom: 18px;
 }
 
-.smart-summary-grid {
+.report-subtitle {
+  color: #64748b;
+  font-size: 13px;
+}
+
+/* 四张统计卡：统一结构：标签 / 大数字 / 底部说明 */
+.summary-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-  margin-bottom: 28px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
-.smart-summary-card {
-  border: 1px solid #dce5ef;
-  border-radius: 8px;
-  padding: 18px 24px;
-  background: #f8fbff;
+.summary-card {
+  position: relative;
+  padding: 18px 20px 16px;
+  border: 1px solid #e5e9f0;
+  border-radius: 12px;
+  background: #fff;
+  transition: box-shadow .2s, transform .2s;
 }
 
-.smart-summary-card.shortage {
-  border-color: #ffd8d8;
-  background: #fff3f3;
-  color: #f5222d;
+.summary-card .summary-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #64748b;
 }
 
-.smart-summary-card.surplus {
-  border-color: #d7f2df;
-  background: #f0fff5;
-  color: #00a64f;
-}
-
-.smart-summary-card.matched {
-  color: #111827;
-}
-
-.smart-summary-card .summary-label {
-  margin-bottom: 8px;
-  font-size: 15px;
-}
-
-.smart-summary-card .summary-value {
-  font-size: 32px;
+.summary-card .summary-value {
+  margin-top: 6px;
+  font-size: 34px;
   font-weight: 700;
   line-height: 1.1;
+  letter-spacing: -0.5px;
+  color: #0f172a;
 }
 
-.smart-report-table .smart-report-shortage {
-  color: #f5222d;
+.summary-card .summary-foot {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #eef1f6;
+  font-size: 12px;
+  color: #8a94a6;
 }
 
-.smart-report-table .smart-report-surplus {
-  color: #00a64f;
+.summary-card .summary-foot.link {
+  color: #d46b08;
+  font-weight: 600;
+}
+
+.summary-divider {
+  margin: 0 6px;
+  color: #d5dae3;
+}
+
+.summary-card.shortage::before,
+.summary-card.surplus::before,
+.summary-card.matched::before,
+.summary-card.mismatch::before {
+  content: '';
+  position: absolute;
+  left: 20px;
+  top: 0;
+  width: 32px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+}
+
+.summary-card.shortage::before { background: #f5222d; }
+.summary-card.surplus::before { background: #00a64f; }
+.summary-card.matched::before { background: #94a3b8; }
+.summary-card.mismatch::before { background: #f59e0b; }
+
+.summary-card.shortage .summary-value { color: #d92d20; }
+.summary-card.surplus .summary-value { color: #079455; }
+.summary-card.mismatch .summary-value { color: #d46b08; }
+
+.summary-card.mismatch {
+  cursor: pointer;
+  border-color: #fde3bf;
+  background: #fffbf4;
+}
+
+.summary-card.mismatch:hover {
+  box-shadow: 0 6px 18px rgba(212, 107, 8, .12);
+}
+
+.summary-card.mismatch.active {
+  border-color: #f59e0b;
+  box-shadow: inset 0 0 0 1px #f59e0b;
+}
+
+/* 缺口拆分：总数 = 库位差异 + 实际 */
+.breakdown-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  padding: 12px 18px;
+  margin-bottom: 18px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #eef1f6;
+}
+
+.breakdown-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.breakdown-name {
+  font-weight: 700;
+}
+
+.breakdown-name.shortage { color: #d92d20; }
+.breakdown-name.surplus { color: #079455; }
+
+.breakdown-eq {
+  color: #b0b8c4;
+}
+
+.breakdown-part {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.breakdown-part.mismatch {
+  color: #b45309;
+  background: #fff4e5;
+}
+
+.breakdown-part.actual {
+  color: #334155;
+  background: #eef2f7;
+}
+
+.view-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.view-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.status-filter {
+  width: 220px;
+}
+
+.view-hint {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+/* 状态与差值都用胶囊，避免整行染色 */
+.status-pill {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.status-pill.is-shortage {
+  color: #d92d20;
+  background: #fef3f2;
+}
+
+.status-pill.is-surplus {
+  color: #079455;
+  background: #ecfdf3;
+}
+
+.status-pill.is-mismatch {
+  color: #b45309;
+  background: #fff4e5;
+}
+
+.status-pill.is-matched {
+  color: #64748b;
+  background: #f1f5f9;
+}
+
+.diff-badge {
+  display: inline-block;
+  min-width: 40px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.diff-badge.is-shortage {
+  color: #d92d20;
+  background: #fef3f2;
+}
+
+.diff-badge.is-surplus {
+  color: #079455;
+  background: #ecfdf3;
+}
+
+.diff-badge.is-zero {
+  color: #94a3b8;
+  background: transparent;
+}
+
+.diff-badge.is-mismatch {
+  color: #b45309;
+  background: #fff4e5;
+}
+
+.smart-report-table .el-table__row.row-mismatch > td {
+  background: #fffdf7;
+}
+
+.smart-report-table .el-table__header-wrapper th.el-table__cell {
+  background: #f8fafc;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.smart-report-table {
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.correspondence-text {
+  white-space: normal;
+  line-height: 1.55;
+  color: #b45309;
+  font-size: 12.5px;
+}
+
+.mismatch-location-wrap {
+  padding: 10px 24px 18px 48px;
+  background: #fcfdff;
+}
+
+.mismatch-location-title {
+  margin-bottom: 8px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .smart-dialog-footer {
@@ -1319,8 +1930,14 @@ onMounted(() => {
   align-items: center;
 }
 
+@media (max-width: 1200px) {
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
-  .smart-summary-grid {
+  .summary-grid {
     grid-template-columns: 1fr;
   }
 }

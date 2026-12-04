@@ -97,22 +97,41 @@
                 </el-form-item>
               </el-col>
             </el-row>
-            <!-- 7.成本价 8.销售价 -->
+            <!-- 7.成本价 8.数量 -->
             <el-row :gutter="24">
               <el-col :span="12" v-if="canViewCostPrice">
-                <el-form-item :label="tr('成本价')" prop="costPrice">
+                <el-form-item prop="costPrice">
+                  <template #label>
+                    <span class="price-field-label">{{ tr('成本价') }}
+                      <el-tooltip :content="tr('单个商品成本价')" placement="top" effect="dark">
+                        <el-icon class="price-info-icon" tabindex="0" :aria-label="tr('单个商品成本价')"><InfoFilled /></el-icon>
+                      </el-tooltip>
+                    </span>
+                  </template>
                   <el-input-number v-model="form.costPrice" :disabled="!canEditCostPrice" :min="0" :precision="2" :controls="false" style="width: 100%" @change="emit('cost-price-change', $event)"/>
                 </el-form-item>
               </el-col>
+              <el-col :span="12">
+                <el-form-item :label="tr('数量')" prop="defaultQty">
+                  <el-input-number v-model="form.defaultQty" :min="0" :controls="false" style="width: 100%" />
+                </el-form-item>
+              </el-col>
+            </el-row>
+            <!-- 9.销售价 10.鉴定机构 -->
+            <el-row :gutter="24">
               <el-col :span="12" v-if="canViewSellingPrice">
-                <el-form-item :label="tr('销售价')" prop="sellingPrice">
+                <el-form-item prop="sellingPrice">
+                  <template #label>
+                    <span class="price-field-label">{{ tr('销售价') }}
+                      <el-tooltip :content="tr('单个商品销售价')" placement="top" effect="dark">
+                        <el-icon class="price-info-icon" tabindex="0" :aria-label="tr('单个商品销售价')"><InfoFilled /></el-icon>
+                      </el-tooltip>
+                    </span>
+                  </template>
                   <el-input-number v-model="form.sellingPrice" :disabled="!canEditSellingPrice" :min="0" :precision="2" :controls="false" style="width: 100%"/>
                   <div class="price-hint">{{ tr('填写成本价后，系统会按成本价 × 1.8 自动计算销售价（保留两位小数）；也可以自行改成更高价格。') }}</div>
                 </el-form-item>
               </el-col>
-            </el-row>
-            <!-- 9.鉴定机构 10.数量 -->
-            <el-row :gutter="24">
               <el-col :span="12">
                 <el-form-item :label="tr('鉴定机构')" prop="authAgency">
                   <el-select
@@ -124,11 +143,6 @@
                   >
                     <el-option v-for="item in AUTH_AGENCY_OPTIONS" :key="item" :label="item" :value="item"/>
                   </el-select>
-                </el-form-item>
-              </el-col>
-              <el-col :span="12">
-                <el-form-item :label="tr('数量')" prop="defaultQty">
-                  <el-input-number v-model="form.defaultQty" :min="0" :controls="false" style="width: 100%" />
                 </el-form-item>
               </el-col>
             </el-row>
@@ -522,7 +536,7 @@
 
 <script setup>
 import { ref, watch } from 'vue'
-import { Check, Plus, Ticket } from '@element-plus/icons-vue'
+import { Check, InfoFilled, Plus, Ticket } from '@element-plus/icons-vue'
 import { PURCHASER_OPTIONS } from '@/utils/itemPurchaser'
 
 const props = defineProps({
@@ -635,6 +649,16 @@ defineExpose({
 .el-form.is-en :deep(.el-form-item__label) {
   justify-content: flex-end;
   padding-right: 12px;
+}
+.price-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.price-info-icon {
+  color: var(--el-text-color-placeholder, #a8abb2);
+  font-size: 14px;
+  cursor: help;
 }
 .category-field,
 .item-name-with-tag {

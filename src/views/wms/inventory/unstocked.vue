@@ -193,6 +193,26 @@
           </el-col>
         </el-row>
         <el-row :gutter="16">
+          <el-col v-if="!isSupplierUser" :xs="24" :sm="12" :md="6" :lg="6">
+            <el-form-item :label="tr('供应商')" prop="supplierId">
+              <el-select
+                v-model="queryParams.supplierId"
+                clearable
+                filterable
+                default-first-option
+                :placeholder="tr('请选择供应商')"
+                style="width: 100%"
+              >
+                <el-option :label="tr('Luxeaf 自有')" :value="-1" />
+                <el-option
+                  v-for="supplier in supplierOptions"
+                  :key="String(supplier.id)"
+                  :label="supplier.supplierName"
+                  :value="supplier.id"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
           <el-col :xs="24" :sm="12" :md="6" :lg="6">
             <el-form-item :label="tr('已护理')" prop="cared">
               <el-switch
@@ -446,6 +466,7 @@
 <script setup name="UnstockedSkus">
 import { QuestionFilled } from '@element-plus/icons-vue'
 import { exportUnstockedSkus, getUnstockedSkusTotalAmount, getUnstockedSkusTotalCount, listUnstockedSkus } from '@/api/wms/inventory'
+import { getCurrentSupplier, listSupplierNoPage } from '@/api/wms/supplier'
 import { computed, getCurrentInstance, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useWmsStore } from '@/store/modules/wms'
@@ -509,6 +530,7 @@ const queryParams = ref({
   sellingPriceMax: undefined,
   skuCreateBy: undefined,
   authAgency: [],
+  supplierId: undefined,
   cared: undefined,
   orderByColumn: undefined,
   isAsc: undefined
@@ -803,6 +825,7 @@ function buildRequestQuery() {
     q.skuCreateBy = String(p.skuCreateBy).trim()
   }
   if (Array.isArray(p.authAgency) && p.authAgency.length) q.authAgency = p.authAgency
+  if (p.supplierId != null && p.supplierId !== '') q.supplierId = p.supplierId
   if (typeof p.cared === 'boolean') q.cared = p.cared
 
   return q
@@ -936,6 +959,25 @@ function goItem(row) {
   router.push({ name: 'Item', query: q }).catch(() => {})
 }
 
+const isSupplierUser = ref(false)
+const supplierOptions = ref([])
+
+async function initSupplierFilter() {
+  try {
+    const res = await getCurrentSupplier()
+    isSupplierUser.value = !!(res.data && res.data.isSupplier)
+  } catch (_) {
+    isSupplierUser.value = false
+  }
+  if (isSupplierUser.value) return
+  try {
+    const res = await listSupplierNoPage({ status: 0 })
+    supplierOptions.value = res.data || []
+  } catch (_) {
+    supplierOptions.value = []
+  }
+}
+
 function initLookupOptions() {
   const tasks = []
   if (!wmsStore.itemBrandList.length) {
@@ -947,6 +989,7 @@ function initLookupOptions() {
   if (!wmsStore.itemCategoryTreeList.length) {
     tasks.push(wmsStore.getItemCategoryTreeList())
   }
+  tasks.push(initSupplierFilter())
   if (tasks.length) {
     Promise.allSettled(tasks)
   }
