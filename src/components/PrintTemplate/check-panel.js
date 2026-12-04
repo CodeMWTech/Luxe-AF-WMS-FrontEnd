@@ -405,7 +405,7 @@ export default {
         "groupFieldsFormatter": "function(type,options,data){ return [\"name\"] }",
         "columns": [
           [{
-            "width": 220,
+            "width": 150,
             "title": "商品名称",
             "field": "itemName",
             "checked": true,
@@ -414,7 +414,7 @@ export default {
             "rowspan": 1,
             "colspan": 1
           }, {
-            "width": 100,
+            "width": 88,
             "title": "SKU编号",
             "field": "skuCode",
             "checked": true,
@@ -423,7 +423,16 @@ export default {
             "rowspan": 1,
             "colspan": 1
           }, {
-            "width": 76,
+            "width": 110,
+            "title": "来源仓库",
+            "field": "warehouseName",
+            "checked": true,
+            "columnId": "warehouseName",
+            "fixed": false,
+            "rowspan": 1,
+            "colspan": 1
+          }, {
+            "width": 64,
             "align": "center",
             "title": "账面库存",
             "field": "quantity",

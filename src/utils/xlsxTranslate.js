@@ -174,7 +174,19 @@ export const WMS_EXPORT_HEADER_MAP = {
   '\u660e\u7ec6\u7ed3\u7b97\u524d\u7d2f\u8ba1\u91d1\u989d': 'Detail Amount Before Settlement',
   '\u660e\u7ec6\u672c\u6b21\u7ed3\u7b97\u91d1\u989d': 'Detail This Settlement',
   '\u660e\u7ec6\u7ed3\u7b97\u7c7b\u578b': 'Detail Settlement Type',
-  '\u660e\u7ec6\u5907\u6ce8': 'Detail Remark'
+  '\u660e\u7ec6\u5907\u6ce8': 'Detail Remark',
+  '\u5b9e\u9645\u5e93\u5b58': 'System Qty',
+  '\u76d8\u70b9\u5230\u7684\u5e93\u5b58': 'Counted Qty',
+  '\u5dee\u989d': 'Difference',
+  '\u5e93\u4f4d\u660e\u7ec6': 'By Location',
+  'SKU\u6c47\u603b': 'SKU Summary',
+  '\u6765\u6e90\u4ed3\u5e93': 'Source Location',
+  'SKU\u5408\u8ba1\u5dee\u989d': 'SKU Net Diff',
+  '\u5206\u6790': 'Analysis',
+  '\u7cfb\u7edf\u5e93\u5b58\u5408\u8ba1': 'System Qty Total',
+  '\u5b9e\u76d8\u5408\u8ba1': 'Counted Qty Total',
+  '\u5dee\u989d\u5408\u8ba1': 'Net Difference',
+  '\u6d89\u53ca\u5e93\u4f4d': 'Locations'
 }
 
 export function getExportLanguagePayload(isEnglish) {
