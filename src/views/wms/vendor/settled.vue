@@ -1,5 +1,5 @@
 <template>
-  <div class="app-container">
+  <div class="app-container supplier-settled-page">
     <el-alert
       :title="text('这里展示待结算和已确认的供应商结算单。待结算仅为草稿，不更新 SKU 累计金额；已确认才完成系统内部结算，不代表外部付款完成。', 'This page shows pending and confirmed settlements. Pending records are drafts; only confirmation updates SKU settled totals.')"
       type="info"
@@ -32,11 +32,28 @@
           :start-placeholder="text('开始日期', 'Start date')" :end-placeholder="text('结束日期', 'End date')"
           range-separator="-" clearable />
       </el-form-item>
+      <el-form-item label="SKU" prop="skuCode">
+        <el-input
+          v-model="queryParams.skuCode"
+          :placeholder="text('请输入SKU编号', 'Please enter SKU')"
+          clearable
+          style="width: 180px"
+          @keyup.enter.prevent="handleQuery"
+        />
+      </el-form-item>
       <el-form-item>
         <el-button type="primary" icon="Search" @click="handleQuery">{{ text('查询', 'Search') }}</el-button>
         <el-button icon="Refresh" @click="resetQuery">{{ text('重置', 'Reset') }}</el-button>
       </el-form-item>
     </el-form>
+
+    <div v-if="activeSkuCode" class="sku-find-floating" :style="skuFindDragStyle" @pointerdown="startSkuFindDrag">
+      <span class="sku-find-count">{{ skuFindCountText }}</span>
+      <el-button-group>
+        <el-button size="small" icon="ArrowUp" :disabled="matchedSkuRowCount <= 1" @click="scrollToPrevMatchedSku" />
+        <el-button size="small" icon="ArrowDown" :disabled="matchedSkuRowCount <= 1" @click="scrollToNextMatchedSku" />
+      </el-button-group>
+    </div>
 
     <div class="settlement-summary">
       <span>{{ text('筛选结果', 'Filtered results') }}：<strong>{{ summary.recordCount }}</strong> {{ text('张', 'records') }}</span>
@@ -55,7 +72,51 @@
       >{{ text('\u5bfc\u51fa\u5168\u90e8', 'Export all') }}</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="rows" border stripe>
+    <el-table v-loading="loading" :data="rows" border stripe :row-key="row => row.id"
+              :expand-row-keys="expandedRowKeys" @expand-change="handleExpandChange">
+      <el-table-column type="expand">
+        <template #default="props">
+          <div style="padding: 0 0 20px 0">
+            <h3 style="margin: 0 0 10px; padding-left: 12px; font-size: 15px; font-weight: 600">{{ text('结算明细', 'Settlement details') }}</h3>
+            <el-table :data="props.row.lines || []" v-loading="detailLoading[props.$index]"
+                      style="width: 100%"
+                      :empty-text="text('暂无明细', 'No details')" :row-class-name="getDetailRowClassName">
+              <el-table-column :label="text('结算类型', 'Type')" width="105">
+                <template #default="{ row }">
+                  <el-tag :type="row.settlementType === 'FORCED' ? 'warning' : 'success'" effect="plain">
+                    {{ row.settlementType === 'FORCED' ? text('强制结算', 'Forced') : text('正常结算', 'Normal') }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="SKU" min-width="150" show-overflow-tooltip>
+                <template #default="{ row }">{{ row.skuCode }}</template>
+              </el-table-column>
+              <el-table-column :label="text('商品', 'Item')" prop="itemName" min-width="260" show-overflow-tooltip />
+              <el-table-column :label="text('商品数量', 'Product qty')" width="105" align="right">
+                <template #default="{ row }">{{ quantity(row.productQuantity) }}</template>
+              </el-table-column>
+              <el-table-column :label="text('已售', 'Delivered')" width="90" align="right">
+                <template #default="{ row }">{{ quantity(row.soldQuantity) }}</template>
+              </el-table-column>
+              <el-table-column :label="text('退货', 'Returned')" width="90" align="right">
+                <template #default="{ row }">{{ quantity(row.returnedQuantity) }}</template>
+              </el-table-column>
+              <el-table-column :label="text('单价', 'Unit price')" width="110" align="right">
+                <template #default="{ row }">{{ money(row.unitPrice) }}</template>
+              </el-table-column>
+              <el-table-column :label="text('结算前累计', 'Settled before')" width="125" align="right">
+                <template #default="{ row }">{{ money(row.settledAmount) }}</template>
+              </el-table-column>
+              <el-table-column :label="text('本次结算金额', 'Current settlement')" width="140" align="right">
+                <template #default="{ row }">{{ money(props.row.recordStatus === 'VOIDED' ? 0 : row.pendingSettlementAmount) }}</template>
+              </el-table-column>
+              <el-table-column :label="text('备注', 'Remark')" prop="remark" min-width="200" show-overflow-tooltip>
+                <template #default="{ row }">{{ row.remark || '-' }}</template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </template>
+      </el-table-column>
       <el-table-column :label="text('结算单号', 'Settlement no.')" prop="settlementNo" min-width="190" />
       <el-table-column :label="text('供应商', 'Supplier')" prop="supplierName" :formatter="supplierDisplayName" min-width="160" show-overflow-tooltip />
       <el-table-column :label="text('状态', 'Status')" width="110" align="center">
@@ -148,7 +209,8 @@
         </el-table>
       </div>
 
-      <el-table v-loading="detailLoading" :data="detail.lines || []" border stripe max-height="520">
+      <el-table v-loading="detailLoading" :data="detail.lines || []" border stripe max-height="520"
+                :row-key="line => line.skuId" :row-class-name="getDetailRowClassName">
         <el-table-column :label="text('结算类型', 'Type')" width="105">
           <template #default="{ row }">
             <el-tag :type="row.settlementType === 'FORCED' ? 'warning' : 'success'" effect="plain">
@@ -212,12 +274,13 @@
 </template>
 
 <script setup name="SupplierSettled">
-import { computed, getCurrentInstance, onMounted, reactive, ref } from 'vue'
+import { computed, getCurrentInstance, nextTick, onMounted, reactive, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { supplierDisplayName } from '@/utils/supplier'
 import { invoiceFileName } from '@/utils/invoiceFile'
 import { blobValidate } from '@/utils/ruoyi'
+import { useFixedDrag } from '@/utils/useFixedDrag'
 import request from '@/utils/request'
 import InvoicePreviewDialog from '@/components/InvoicePreviewDialog.vue'
 import { getCurrentSupplier, listSupplierNoPage } from '@/api/wms/supplier'
@@ -251,7 +314,22 @@ const queryParams = reactive({
   recordStatus: undefined,
   dateType: 'EXECUTION',
   dateStart: undefined,
-  dateEnd: undefined
+  dateEnd: undefined,
+  skuCode: undefined
+})
+
+const activeSkuCode = ref('')
+const skuFindLoading = ref(false)
+const matchedSkuRowCount = ref(0)
+const matchedSkuRowIndex = ref(0)
+const expandedRowKeys = ref([])
+const { dragStyle: skuFindDragStyle, startDrag: startSkuFindDrag } = useFixedDrag()
+
+const skuFindCountText = computed(() => {
+  if (skuFindLoading.value) return isEnglish.value ? 'Searching...' : '查找中...'
+  return matchedSkuRowCount.value
+    ? `${matchedSkuRowIndex.value + 1}/${matchedSkuRowCount.value}`
+    : (isEnglish.value ? 'No match' : '无匹配')
 })
 
 const isEnglish = computed(() => String(proxy?.$i18n?.locale || 'zh-cn').toLowerCase().startsWith('en'))
@@ -263,6 +341,11 @@ async function loadRecords() {
   loading.value = true
   try {
     syncDateRange()
+    queryParams.skuCode = queryParams.skuCode?.trim() || undefined
+    activeSkuCode.value = queryParams.skuCode || ''
+    skuFindLoading.value = !!activeSkuCode.value
+    matchedSkuRowCount.value = 0
+    matchedSkuRowIndex.value = 0
     const [response, summaryResponse] = await Promise.all([
       listSupplierSettlementRecords(queryParams),
       getSupplierSettlementRecordSummary(queryParams)
@@ -270,9 +353,92 @@ async function loadRecords() {
     rows.value = response.rows || []
     total.value = Number(response.total || 0)
     Object.assign(summary, summaryResponse.data || { recordCount: 0, confirmedCount: 0, settlementAmount: 0 })
+    detailLoading.value = rows.value.map(() => false)
+    if (activeSkuCode.value) {
+      // 与库存操作一致：搜索 SKU 时把命中结算单全部展开，再滚动到命中的明细行。
+      expandedRowKeys.value = rows.value.map(row => row.id)
+      await Promise.all(rows.value.map(row => loadRecordLines(row)))
+      await scrollToMatchedSku(true)
+    } else {
+      expandedRowKeys.value = []
+      matchedSkuRowCount.value = 0
+      matchedSkuRowIndex.value = 0
+    }
   } finally {
     loading.value = false
+    skuFindLoading.value = false
   }
+}
+
+/** 展开时按需加载明细；已加载过则复用。 */
+function loadRecordLines(row) {
+  const index = rows.value.findIndex(item => item.id === row.id)
+  if (index === -1) return Promise.resolve()
+  if (row.lines?.length) return Promise.resolve()
+  detailLoading.value[index] = true
+  return getSupplierSettlementRecord(row.id).then(response => {
+    rows.value[index].lines = response.data?.lines || []
+  }).finally(() => {
+    detailLoading.value[index] = false
+  })
+}
+
+function handleExpandChange(row, expandedRows) {
+  const keys = (expandedRows || []).map(item => item.id)
+  if (keys.length < expandedRowKeys.value.length) {
+    expandedRowKeys.value = keys
+    return
+  }
+  expandedRowKeys.value = keys
+  loadRecordLines(row)
+}
+
+function isMatchedDetailSku(line) {
+  const sku = String(activeSkuCode.value || '').toLowerCase()
+  return !!sku && String(line?.skuCode || '').toLowerCase() === sku
+}
+
+function getDetailRowClassName({ row }) {
+  return isMatchedDetailSku(row) ? 'sku-highlight-row' : ''
+}
+
+function getMatchedSkuRows() {
+  const page = document.querySelector('.supplier-settled-page')
+  return Array.from(page?.querySelectorAll('.sku-highlight-row') || [])
+}
+
+function scrollToMatchedSku(resetIndex = false) {
+  if (!activeSkuCode.value) return Promise.resolve()
+  return nextTick().then(() => new Promise(resolve => {
+    window.setTimeout(() => {
+      const matchedRows = getMatchedSkuRows()
+      matchedSkuRowCount.value = matchedRows.length
+      skuFindLoading.value = false
+      if (matchedRows.length) {
+        if (resetIndex || matchedSkuRowIndex.value >= matchedRows.length) {
+          matchedSkuRowIndex.value = 0
+        }
+        matchedRows[matchedSkuRowIndex.value]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+      resolve()
+    }, 50)
+  }))
+}
+
+function scrollToPrevMatchedSku() {
+  const matchedRows = getMatchedSkuRows()
+  matchedSkuRowCount.value = matchedRows.length
+  if (!matchedRows.length) return
+  matchedSkuRowIndex.value = (matchedSkuRowIndex.value - 1 + matchedRows.length) % matchedRows.length
+  matchedRows[matchedSkuRowIndex.value]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+
+function scrollToNextMatchedSku() {
+  const matchedRows = getMatchedSkuRows()
+  matchedSkuRowCount.value = matchedRows.length
+  if (!matchedRows.length) return
+  matchedSkuRowIndex.value = (matchedSkuRowIndex.value + 1) % matchedRows.length
+  matchedRows[matchedSkuRowIndex.value]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 
 function handleQuery() {
@@ -289,6 +455,10 @@ function resetQuery() {
   queryParams.supplierId = undefined
   queryParams.recordStatus = undefined
   queryParams.dateType = 'EXECUTION'
+  queryParams.skuCode = undefined
+  activeSkuCode.value = ''
+  matchedSkuRowCount.value = 0
+  matchedSkuRowIndex.value = 0
   dateRange.value = []
   queryParams.dateStart = undefined
   queryParams.dateEnd = undefined
@@ -305,7 +475,8 @@ async function handleExport() {
         recordStatus: queryParams.recordStatus,
         dateType: queryParams.dateType,
         dateStart: queryParams.dateStart,
-        dateEnd: queryParams.dateEnd
+        dateEnd: queryParams.dateEnd,
+        skuCode: queryParams.skuCode
       },
       `${text('\u5df2\u7ed3\u7b97\u8bb0\u5f55', 'Settled_Records')}_${new Date().toISOString().slice(0, 10)}.xlsx`
     )
@@ -602,6 +773,49 @@ onMounted(async () => {
   .settlement-summary { align-items: flex-start; flex-direction: column; gap: 6px; }
   .settled-pagination {
     justify-content: flex-start;
+  }
+}
+
+.supplier-settled-page :deep(.el-table .sku-highlight-row > td) {
+  background: #fff4b8 !important;
+}
+
+.supplier-settled-page .sku-find-floating {
+  position: fixed;
+  top: 84px;
+  right: 32px;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+.supplier-settled-page .sku-find-floating .el-button {
+  width: 34px;
+}
+
+.supplier-settled-page .sku-find-count {
+  width: 56px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #606266;
+  font-size: 13px;
+}
+
+@media (max-width: 768px) {
+  .supplier-settled-page .sku-find-floating {
+    top: auto;
+    right: 16px;
+    bottom: 18px;
   }
 }
 </style>

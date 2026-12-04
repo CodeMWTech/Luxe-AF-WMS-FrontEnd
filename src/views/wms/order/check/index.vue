@@ -327,11 +327,30 @@
 
         <div class="view-toolbar">
           <el-radio-group v-model="smartAnalysisView" size="default" @change="handleSmartAnalysisViewChange">
+            <el-radio-button label="sku">{{ isEn ? 'SKU Summary' : 'SKU汇总' }}</el-radio-button>
             <el-radio-button label="location">{{ isEn ? 'By Location' : '库位明细' }}</el-radio-button>
             <el-radio-button label="mismatch">{{ isEn ? 'Location Pairs' : '库位差异' }}</el-radio-button>
-            <el-radio-button label="sku">{{ isEn ? 'SKU Summary' : 'SKU汇总' }}</el-radio-button>
           </el-radio-group>
-          <span class="view-hint">{{ smartViewHint }}</span>
+          <div class="view-toolbar-right">
+            <el-select
+              v-if="smartAnalysisView === 'sku'"
+              v-model="smartStatusFilter"
+              multiple
+              collapse-tags
+              collapse-tags-tooltip
+              clearable
+              size="default"
+              :placeholder="isEn ? 'All statuses' : '全部状态'"
+              class="status-filter"
+              @change="handleSmartStatusFilterChange"
+            >
+              <el-option :label="isEn ? 'Location mismatch' : '库位差异'" value="LOCATION_MISMATCH" />
+              <el-option :label="isEn ? 'Actual shortage' : '实际缺少'" value="NET_SHORTAGE" />
+              <el-option :label="isEn ? 'Actual surplus' : '实际多了'" value="NET_SURPLUS" />
+              <el-option :label="isEn ? 'Matched' : '数量一致'" value="MATCHED" />
+            </el-select>
+            <span class="view-hint">{{ smartViewHint }}</span>
+          </div>
         </div>
         <el-table
           :data="smartReportRows"
@@ -499,7 +518,8 @@ const smartReportQuery = ref({
   pageNum: 1,
   pageSize: 20
 })
-const smartAnalysisView = ref('location')
+const smartAnalysisView = ref('sku')
+const smartStatusFilter = ref([])
 const smartReportAllDetails = ref([])
 const { queryParams } = toRefs(data);
 const tr = (text) => translateByMap(text, settingsStore.language || 'zh-cn')
@@ -793,7 +813,8 @@ async function confirmSmartSnapshotDate() {
     smartCheckReport.value = res.data
     smartReportAllDetails.value = []
     smartReportSource.value = 'preview'
-    smartAnalysisView.value = 'location'
+    smartAnalysisView.value = 'sku'
+    smartStatusFilter.value = []
     resetSmartReportPagination()
     await loadSmartReportDetails()
     smartSnapshotDateVisible.value = false
@@ -834,7 +855,8 @@ async function handleViewSmartReport(row) {
     smartReportAllDetails.value = order.details || []
     smartCheckReport.value = buildSmartReportFromOrder(order)
     smartReportSource.value = 'audit'
-    smartAnalysisView.value = 'location'
+    smartAnalysisView.value = 'sku'
+    smartStatusFilter.value = []
     resetSmartReportPagination()
     await loadSmartReportDetails()
     smartReportVisible.value = true
@@ -853,7 +875,8 @@ async function loadSmartReportDetails() {
   smartCheckLoading.value = true
   try {
     if (smartReportAllDetails.value.length) {
-      const allRows = buildSmartAnalysisRows(smartReportAllDetails.value, smartAnalysisView.value)
+      let allRows = buildSmartAnalysisRows(smartReportAllDetails.value, smartAnalysisView.value)
+      allRows = applySmartStatusFilter(allRows)
       const pageNum = smartReportQuery.value.pageNum || 1
       const pageSize = smartReportQuery.value.pageSize || 20
       const from = (pageNum - 1) * pageSize
@@ -868,8 +891,10 @@ async function loadSmartReportDetails() {
       analysisView: smartAnalysisView.value
     }
     const response = await smartCheckPreviewDetails(report.previewToken, query)
-    const rows = getResponseRows(response).map(buildSmartReportRow)
-      .filter(row => smartAnalysisView.value === 'mismatch' || !isZeroQuantityMatched(row))
+    const rows = applySmartStatusFilter(
+      getResponseRows(response).map(buildSmartReportRow)
+        .filter(row => smartAnalysisView.value === 'mismatch' || !isZeroQuantityMatched(row))
+    )
     smartReportRows.value = rows
     smartReportTotal.value = Number(response?.total ?? response?.data?.total ?? rows.length)
   } finally {
@@ -894,6 +919,19 @@ function switchSmartAnalysisView(view) {
   }
   smartAnalysisView.value = view
   handleSmartAnalysisViewChange()
+}
+
+function applySmartStatusFilter(rows) {
+  const selected = smartStatusFilter.value || []
+  if (!selected.length) {
+    return rows
+  }
+  return rows.filter(row => selected.includes(row.analysisType))
+}
+
+function handleSmartStatusFilterChange() {
+  resetSmartReportPagination()
+  loadSmartReportDetails()
 }
 
 function skuGroupKey(row) {
@@ -1774,6 +1812,17 @@ onMounted(() => {
   flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 12px;
+}
+
+.view-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.status-filter {
+  width: 220px;
 }
 
 .view-hint {
