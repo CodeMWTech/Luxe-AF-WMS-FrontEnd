@@ -35,9 +35,9 @@
       <el-form-item label="SKU" prop="skuCode">
         <el-input
           v-model="queryParams.skuCode"
-          :placeholder="text('请输入SKU编号', 'Please enter SKU')"
+          :placeholder="text('请输入SKU编号（支持模糊）', 'Please enter SKU (partial match)')"
           clearable
-          style="width: 180px"
+          style="width: 200px"
           @keyup.enter.prevent="handleQuery"
         />
       </el-form-item>
@@ -395,7 +395,8 @@ function handleExpandChange(row, expandedRows) {
 
 function isMatchedDetailSku(line) {
   const sku = String(activeSkuCode.value || '').toLowerCase()
-  return !!sku && String(line?.skuCode || '').toLowerCase() === sku
+  if (!sku) return false
+  return String(line?.skuCode || '').toLowerCase().includes(sku)
 }
 
 function getDetailRowClassName({ row }) {
