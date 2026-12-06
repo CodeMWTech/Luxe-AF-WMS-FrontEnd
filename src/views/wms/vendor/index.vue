@@ -1254,13 +1254,10 @@ function forceRemainingAmount(row) {
 }
 
 function settlementAvailableAmount(row) {
-  const soldQuantity = Number(row?.soldQuantity || 0)
-  const returnedQuantity = Number(row?.returnedQuantity || 0)
-  const productQuantity = Number(row?.productQuantity || 0)
-  const settleableQuantity = Math.min(Math.max(soldQuantity - returnedQuantity, 0), productQuantity)
   const calculated = row?.settlementType === 'FORCED'
     ? forceRemainingAmount(row)
-    : settleableQuantity * Number(row?.unitPrice || 0) - Number(row?.settledAmount || 0)
+    : (Number(row?.soldQuantity || 0) - Number(row?.returnedQuantity || 0)) * Number(row?.unitPrice || 0)
+      - Number(row?.settledAmount || 0)
   const value = Number(row?.availableSettlementAmount ?? calculated)
   if (!Number.isFinite(value) || value <= 0) return Number.isFinite(value) ? value : 0
   const totalRemaining = Math.max(
@@ -1394,10 +1391,7 @@ function toForcedSettlementLine(row) {
     soldQuantity: row.soldQuantity,
     platformSoldOrderNumbers: row.platformSoldOrderNumbers,
     returnedQuantity: row.returnedQuantity,
-    settleableQuantity: Math.min(
-      Math.max(soldQuantity - returnedQuantity, 0),
-      Number(row.productQuantity || 0)
-    ).toFixed(2),
+    settleableQuantity: Math.max(soldQuantity - returnedQuantity, 0).toFixed(2),
     unitPrice: row.unitCost,
     grossAmount: (soldQuantity * unitPrice).toFixed(2),
     returnDeductionAmount: (returnedQuantity * unitPrice).toFixed(2),
