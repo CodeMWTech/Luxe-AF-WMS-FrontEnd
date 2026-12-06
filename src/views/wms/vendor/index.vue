@@ -417,6 +417,17 @@
             :placeholder="text('尚未付款可留空', 'Leave blank if unpaid')" clearable />
           <small>{{ text('填写银行账单对应的实际付款日期。', 'Enter the actual bank payment date.') }}</small>
         </div>
+        <div class="settlement-memo-field">
+          <span>{{ text('结算备注', 'Memo') }}</span>
+          <el-input
+            v-model="settlementMemo"
+            type="textarea"
+            :rows="2"
+            maxlength="500"
+            show-word-limit
+            :placeholder="text('整单备注，可选，最多 500 字', 'Optional settlement memo, up to 500 characters')"
+          />
+        </div>
       </div>
 
       <div class="settlement-target">
@@ -735,6 +746,7 @@ const previewPagination = reactive({ pageNum: 1, pageSize: 50 })
 const settlementTargetAmount = ref()
 const settlementExecutionDate = ref(businessToday())
 const settlementPaymentDate = ref()
+const settlementMemo = ref('')
 const previewPageLines = computed(() => {
   const start = (previewPagination.pageNum - 1) * previewPagination.pageSize
   return (preview.value.lines || []).slice(start, start + previewPagination.pageSize)
@@ -1630,6 +1642,7 @@ async function generateSettlementPreview(supplierId) {
     settlementTargetAmount.value = undefined
     settlementExecutionDate.value = businessToday()
     settlementPaymentDate.value = undefined
+    settlementMemo.value = ''
     previewSelectionCache.value = new Map()
     previewVisible.value = true
     await nextTick()
@@ -1672,6 +1685,7 @@ function settlementRequest(recordStatus) {
     previewGeneratedAt: detail.generatedAt,
     executionDate: settlementExecutionDate.value || businessToday(),
     paymentDate: settlementPaymentDate.value || undefined,
+    memo: settlementMemo.value?.trim() || undefined,
     productQuantity: sumField('productQuantity'),
     soldQuantity: sumField('soldQuantity'),
     returnedQuantity: sumField('returnedQuantity'),
@@ -1781,6 +1795,7 @@ async function openDraftFromRoute() {
     settlementTargetAmount.value = undefined
     settlementExecutionDate.value = record.executionDate || businessToday()
     settlementPaymentDate.value = record.paymentDate || undefined
+    settlementMemo.value = record.memo || ''
     previewSelectionCache.value = new Map()
     previewVisible.value = true
     await nextTick()
@@ -2354,6 +2369,16 @@ onMounted(async () => {
 .settlement-date-field > span { font-weight: 600; }
 .settlement-date-field small { color: var(--el-text-color-secondary); }
 
+.settlement-memo-field {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  align-items: start;
+  gap: 10px;
+}
+
+.settlement-memo-field > span { font-weight: 600; padding-top: 6px; }
+
 .settlement-target__label {
   flex: 0 0 auto;
   color: var(--el-text-color-regular);
@@ -2478,6 +2503,7 @@ onMounted(async () => {
 @media (max-width: 768px) {
   .settlement-dates { grid-template-columns: 1fr; }
   .settlement-date-field { grid-template-columns: 1fr; }
+  .settlement-memo-field { grid-template-columns: 1fr; }
   .listed-time-filter {
     width: 100%;
     margin-right: 0;
