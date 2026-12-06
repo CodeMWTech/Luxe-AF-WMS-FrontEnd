@@ -139,6 +139,9 @@
       <el-table-column :label="text('付款日期', 'Payment date')" width="120">
         <template #default="{ row }">{{ row.paymentDate || '-' }}</template>
       </el-table-column>
+      <el-table-column :label="text('结算备注', 'Memo')" min-width="180" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.memo || '-' }}</template>
+      </el-table-column>
       <el-table-column :label="text('操作人', 'Operator')" prop="recordedBy" width="120" />
       <el-table-column :label="text('操作时间', 'Operated at')" width="175">
         <template #default="{ row }">{{ displayTime(row.recordedAt) }}</template>
@@ -179,6 +182,7 @@
         <el-descriptions-item :label="text('操作时间', 'Operated at')">{{ displayTime(detail.recordedAt) }}</el-descriptions-item>
         <el-descriptions-item :label="text('执行日期', 'Execution date')">{{ detail.executionDate || '-' }}</el-descriptions-item>
         <el-descriptions-item :label="text('付款日期', 'Payment date')">{{ detail.paymentDate || '-' }}</el-descriptions-item>
+        <el-descriptions-item :label="text('结算备注', 'Memo')" :span="2">{{ detail.memo || '-' }}</el-descriptions-item>
         <el-descriptions-item label="SKU">{{ detail.skuCount || 0 }}</el-descriptions-item>
         <el-descriptions-item :label="text('商品数量', 'Product qty')">{{ quantity(detail.productQuantity) }}</el-descriptions-item>
         <el-descriptions-item :label="text('已售数量', 'Delivered')">{{ quantity(detail.soldQuantity) }}</el-descriptions-item>
