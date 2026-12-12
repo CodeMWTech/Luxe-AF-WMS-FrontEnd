@@ -3,7 +3,7 @@
     <div class="overview-shell">
       <!-- Hero -->
       <section class="hero-section section-panel">
-        <div class="hero-content">
+        <div ref="heroContentRef" class="hero-content">
           <span class="version-badge">{{ t('overviewDashboard.versionLabel') }} · v{{ appVersion }}</span>
           <h1 class="hero-title">
             <span class="hero-title__prefix">{{ t('overviewDashboard.heroTitlePrefix') }}</span><span class="hero-title__highlight">{{ t('overviewDashboard.heroTitleHighlight') }}</span>
@@ -32,73 +32,173 @@
               <el-icon class="btn-arrow"><ArrowRight /></el-icon>
             </el-button>
           </div>
-          <div class="hero-tags-title">{{ t('overviewDashboard.advantageTitle') }}</div>
-          <div class="hero-tags">
-            <span
-              v-for="tag in featureTags"
-              :key="tag.key"
-              class="hero-tag"
-              :class="`hero-tag--${tag.tone}`"
-            >
-              <span class="hero-tag__icon">
-                <el-icon><component :is="tag.icon" /></el-icon>
-              </span>
-              <span class="hero-tag__text">{{ tag.label }}</span>
-            </span>
+
+          <div class="hero-intro">
+            <div class="hero-intro__tabs">
+              <button
+                type="button"
+                class="hero-intro__tab"
+                :class="{ active: heroIntroTab === 'advantages' }"
+                @click="heroIntroTab = 'advantages'"
+              >{{ t('overviewDashboard.heroPanelAdvantages') }}</button>
+              <button
+                type="button"
+                class="hero-intro__tab"
+                :class="{ active: heroIntroTab === 'workflow' }"
+                @click="heroIntroTab = 'workflow'"
+              >{{ t('overviewDashboard.heroPanelWorkflow') }}</button>
+              <button
+                type="button"
+                class="hero-intro__tab"
+                :class="{ active: heroIntroTab === 'comparison' }"
+                @click="heroIntroTab = 'comparison'"
+              >{{ t('overviewDashboard.heroPanelComparison') }}</button>
+            </div>
+
+            <div v-show="heroIntroTab === 'advantages'" class="hero-intro__pane">
+              <div class="hero-tags">
+                <span
+                  v-for="tag in featureTags"
+                  :key="tag.key"
+                  class="hero-tag"
+                  :class="`hero-tag--${tag.tone}`"
+                >
+                  <span class="hero-tag__icon">
+                    <el-icon><component :is="tag.icon" /></el-icon>
+                  </span>
+                  <span class="hero-tag__text">{{ tag.label }}</span>
+                </span>
+              </div>
+            </div>
+
+            <div v-show="heroIntroTab === 'workflow'" class="hero-intro__pane">
+              <div class="workflow-steps">
+                <div
+                  v-for="(step, index) in workflowSteps"
+                  :key="step.key"
+                  class="workflow-step"
+                  :class="`workflow-step--${step.tone}`"
+                >
+                  <span class="workflow-step__index">{{ index + 1 }}</span>
+                  <span class="workflow-step__icon">
+                    <el-icon><component :is="step.icon" /></el-icon>
+                  </span>
+                  <span class="workflow-step__body">
+                    <strong>{{ step.title }}</strong>
+                    <small>{{ step.desc }}</small>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div v-show="heroIntroTab === 'comparison'" class="hero-intro__pane">
+              <div class="workflow-comparison">
+                <div
+                  v-for="metric in workflowMetrics"
+                  :key="metric.key"
+                  class="workflow-metric"
+                  :class="`workflow-metric--${metric.tone}`"
+                >
+                  <div class="workflow-metric__label">{{ metric.label }}</div>
+                  <div class="workflow-metric__values">
+                    <span class="workflow-metric__old">{{ metric.oldValue }}</span>
+                    <el-icon><ArrowRight /></el-icon>
+                    <strong>{{ metric.newValue }}</strong>
+                  </div>
+                  <div class="workflow-metric__saving">{{ metric.saving }}</div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="lifecycle-card">
-          <div class="lifecycle-toolbar">
-            <div class="lifecycle-header">
-              <span class="lifecycle-icon-wrap">
-                <el-icon class="lifecycle-icon"><Connection /></el-icon>
+        <aside
+          id="version-log"
+          class="changelog-card"
+          :style="changelogHeight ? { height: changelogHeight } : null"
+        >
+          <div class="changelog-toolbar">
+            <div class="changelog-header">
+              <span class="changelog-icon-wrap">
+                <el-icon class="changelog-icon"><Bell /></el-icon>
               </span>
-              <span>{{ t('overviewDashboard.workflowTitle') }}</span>
+              <div class="changelog-heading">
+                <strong>{{ t('overviewDashboard.changelogTitle') }}</strong>
+                <small>{{ t('overviewDashboard.changelogHint') }}</small>
+              </div>
             </div>
-            <div class="lifecycle-controls">
-              <span class="module-count">{{ t('overviewDashboard.workflowBadge') }}</span>
-            </div>
+            <span class="module-count">{{ filteredChangelogReleases.length }}</span>
           </div>
 
-          <div class="workflow-map" :aria-label="t('overviewDashboard.workflowTitle')">
-            <div class="workflow-steps">
-              <div
-                v-for="(step, index) in workflowSteps"
-                :key="step.key"
-                class="workflow-step"
-                :class="`workflow-step--${step.tone}`"
-              >
-                <span class="workflow-step__index">{{ index + 1 }}</span>
-                <span class="workflow-step__icon">
-                  <el-icon><component :is="step.icon" /></el-icon>
-                </span>
-                <span class="workflow-step__body">
-                  <strong>{{ step.title }}</strong>
-                  <small>{{ step.desc }}</small>
-                </span>
+          <div class="changelog-filters">
+            <div class="changelog-filter-row">
+              <span class="changelog-filter-label">{{ t('overviewDashboard.changelogModuleFilter') }}</span>
+              <div class="changelog-filter-chips">
+                <button
+                  type="button"
+                  class="changelog-filter"
+                  :class="{ active: changelogModuleFilter === 'all' }"
+                  @click="changelogModuleFilter = 'all'"
+                >{{ t('overviewDashboard.changelogModuleAll') }}</button>
+                <button
+                  v-for="moduleKey in changelogModuleKeys"
+                  :key="moduleKey"
+                  type="button"
+                  class="changelog-filter"
+                  :class="{ active: changelogModuleFilter === moduleKey }"
+                  @click="changelogModuleFilter = moduleKey"
+                >{{ changelogModuleLabel(moduleKey) }}</button>
+              </div>
+            </div>
+            <div class="changelog-filter-row">
+              <span class="changelog-filter-label">{{ t('overviewDashboard.changelogTimeFilter') }}</span>
+              <div class="changelog-filter-chips">
+                <button
+                  type="button"
+                  class="changelog-filter"
+                  :class="{ active: changelogMonthFilter === 'all' }"
+                  @click="changelogMonthFilter = 'all'"
+                >{{ t('overviewDashboard.changelogTimeAll') }}</button>
+                <button
+                  v-for="month in changelogMonths"
+                  :key="month"
+                  type="button"
+                  class="changelog-filter"
+                  :class="{ active: changelogMonthFilter === month }"
+                  @click="changelogMonthFilter = month"
+                >{{ changelogMonthLabel(month) }}</button>
               </div>
             </div>
           </div>
 
-          <div class="workflow-comparison-title">{{ t('overviewDashboard.workflowComparisonTitle') }}</div>
-          <div class="workflow-comparison">
-            <div
-              v-for="metric in workflowMetrics"
-              :key="metric.key"
-              class="workflow-metric"
-              :class="`workflow-metric--${metric.tone}`"
+          <div class="changelog-list">
+            <article
+              v-for="release in filteredChangelogReleases"
+              :key="release.id"
+              class="changelog-item"
+              :class="{ 'is-latest': release.id === latestRelease?.id }"
             >
-              <div class="workflow-metric__label">{{ metric.label }}</div>
-              <div class="workflow-metric__values">
-                <span class="workflow-metric__old">{{ metric.oldValue }}</span>
-                <el-icon><ArrowRight /></el-icon>
-                <strong>{{ metric.newValue }}</strong>
+              <div class="changelog-item__meta">
+                <span class="changelog-item__date">{{ release.date }}</span>
+                <span
+                  v-for="moduleKey in release.modules"
+                  :key="`${release.id}-${moduleKey}`"
+                  class="changelog-chip"
+                  :class="`is-${moduleKey}`"
+                >{{ changelogModuleLabel(moduleKey) }}</span>
               </div>
-              <div class="workflow-metric__saving">{{ metric.saving }}</div>
-            </div>
+              <h3>{{ release.title }}</h3>
+              <ul>
+                <li v-for="entry in release.items" :key="entry">{{ entry }}</li>
+              </ul>
+            </article>
+            <el-empty
+              v-if="!filteredChangelogReleases.length"
+              :description="t('overviewDashboard.changelogEmpty')"
+              :image-size="72"
+            />
           </div>
-        </div>
+        </aside>
       </section>
 
       <!-- All modules -->
@@ -195,23 +295,21 @@
 </template>
 
 <script setup name="Index">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import {
   ArrowRight,
+  Bell,
   Box,
-  CircleCheck,
   Connection,
   DataLine,
   Goods,
   Iphone,
   ShoppingCart,
-  SoldOut,
   Star,
   Timer,
-  TrendCharts,
   Wallet
 } from '@element-plus/icons-vue'
 import usePermissionStore, { hasAccessibleRoutePath } from '@/store/modules/permission'
@@ -246,13 +344,69 @@ const { t, tm, locale } = useI18n()
 const permissionStore = usePermissionStore()
 const settingsStore = useSettingsStore()
 
+const CHANGELOG_MODULE_ORDER = ['vendor', 'inventory', 'order', 'live', 'platform', 'crm', 'basic', 'system']
+
 const appVersion = packageInfo.version
 const overviewPageRef = ref(null)
+const heroContentRef = ref(null)
+const changelogHeight = ref('')
 const activeCategory = ref('all')
 const guidelinesOpen = ref(['guidelines'])
-const activeTimelineIndex = ref(0)
+const changelogModuleFilter = ref('all')
+const changelogMonthFilter = ref('all')
+const heroIntroTab = ref('advantages')
+let heroResizeObserver
+
+function syncChangelogHeight() {
+  const height = heroContentRef.value?.offsetHeight
+  changelogHeight.value = height ? `${height}px` : ''
+}
+
+onMounted(() => {
+  nextTick(() => {
+    syncChangelogHeight()
+    if (typeof ResizeObserver === 'undefined' || !heroContentRef.value) return
+    heroResizeObserver = new ResizeObserver(() => syncChangelogHeight())
+    heroResizeObserver.observe(heroContentRef.value)
+  })
+})
+
+onBeforeUnmount(() => {
+  heroResizeObserver?.disconnect()
+})
+
+watch(heroIntroTab, () => nextTick(syncChangelogHeight))
 
 const language = computed(() => settingsStore.language || 'zh-cn')
+
+const changelogReleases = computed(() => {
+  locale.value
+  const releases = tm('overviewDashboard.changelogReleases')
+  if (!Array.isArray(releases)) return []
+  return releases.map((release, index) => ({
+    id: String(release?.id || `${release?.month || 'release'}-${index}`),
+    month: String(release?.month || ''),
+    date: String(release?.date || ''),
+    title: String(release?.title || ''),
+    modules: Array.isArray(release?.modules)
+      ? release.modules.map((item) => String(item).trim()).filter(Boolean)
+      : [],
+    items: Array.isArray(release?.items)
+      ? release.items.map((item) => String(item).trim()).filter(Boolean)
+      : [],
+  })).filter((release) => release.title && release.items.length)
+})
+
+const latestRelease = computed(() => changelogReleases.value[0] || null)
+
+const changelogModuleKeys = computed(() => {
+  const seen = new Set(changelogReleases.value.flatMap((release) => release.modules))
+  return CHANGELOG_MODULE_ORDER.filter((key) => seen.has(key))
+})
+
+const changelogMonths = computed(() => (
+  [...new Set(changelogReleases.value.map((release) => release.month).filter(Boolean))]
+))
 
 const featureTags = computed(() => {
   locale.value
@@ -266,28 +420,10 @@ const featureTags = computed(() => {
   ]
 })
 
-const heroStats = computed(() => [
-  { label: t('overviewDashboard.statTodayInbound'), value: '128' },
-  { label: t('overviewDashboard.statActiveSku'), value: '3,420' },
-  { label: t('overviewDashboard.statGmv7d'), value: '$28,640' },
-])
-
-const lifecycleTimeline = computed(() => {
-  locale.value
-  const labels = t('overviewDashboard.lifecycleSteps').split(/\s*→\s*/).filter(Boolean)
-  const icons = [Box, Goods, ShoppingCart, SoldOut, Wallet, CircleCheck, TrendCharts]
-  return labels.map((label, index) => ({
-    key: `step-${index}`,
-    label,
-    icon: icons[index] || DataLine,
-  }))
-})
-
 const workflowSteps = computed(() => {
   locale.value
   const icons = [Goods, ShoppingCart, Iphone, DataLine, Box, Wallet]
   const tones = ['supplier', 'purchase', 'listing', 'order', 'inventory', 'settlement']
-
   return [
     'supplierUpload',
     'luxePurchase',
@@ -354,6 +490,23 @@ const workflowMetrics = computed(() => [
     tone: 'cyan',
   },
 ])
+
+const filteredChangelogReleases = computed(() => changelogReleases.value.filter((release) => {
+  const matchModule = changelogModuleFilter.value === 'all'
+    || release.modules.includes(changelogModuleFilter.value)
+  const matchMonth = changelogMonthFilter.value === 'all'
+    || release.month === changelogMonthFilter.value
+  return matchModule && matchMonth
+}))
+
+function changelogModuleLabel(moduleKey) {
+  return t(`overviewDashboard.changelogModules.${moduleKey}`)
+}
+
+function changelogMonthLabel(month) {
+  const matched = changelogReleases.value.find((release) => release.month === month)
+  return matched?.date || month
+}
 
 const categoryOptions = computed(() => [
   { key: 'all', label: t('overviewDashboard.categories.all') },
@@ -630,10 +783,6 @@ function getModuleSummary(item) {
   return t(`overviewDashboard.moduleSummaries.${item.category}`) || t('overviewDashboard.moduleSummaries.system')
 }
 
-function setTimelineIndex(index) {
-  activeTimelineIndex.value = index
-}
-
 function openLuxeAf() {
   window.open('https://www.codemw.com/', '_blank', 'noopener,noreferrer')
 }
@@ -750,7 +899,8 @@ function navigateTo(path) {
 }
 
 .hero-content,
-.lifecycle-card {
+.lifecycle-card,
+.changelog-card {
   border-radius: 10px;
   border: 1px solid var(--overview-border);
   box-shadow: none;
@@ -1701,7 +1851,8 @@ function navigateTo(path) {
 
 .section-panel,
 .hero-content,
-.lifecycle-card {
+.lifecycle-card,
+.changelog-card {
   border-radius: 8px;
   border-color: #e5e9f2;
   background: #fff;
@@ -1711,13 +1862,12 @@ function navigateTo(path) {
 .hero-section {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  align-items: stretch;
+  align-items: start;
 }
 
 .hero-content {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
   padding: 24px 28px 22px;
   background: #fff;
 }
@@ -1752,6 +1902,57 @@ function navigateTo(path) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   margin-top: 30px;
+}
+
+.hero-intro {
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid #edf0f5;
+}
+
+.hero-intro__tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #f3f5f9;
+}
+
+.hero-intro__tab {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  color: #667085;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.hero-intro__tab:hover {
+  color: #1677ff;
+}
+
+.hero-intro__tab.active {
+  background: #fff;
+  color: #1677ff;
+  box-shadow: 0 1px 4px rgba(16, 24, 40, 0.08);
+}
+
+.hero-intro__pane {
+  margin-top: 12px;
+}
+
+.hero-intro .hero-tags {
+  margin-top: 0;
+}
+
+.hero-intro .workflow-comparison-title {
+  margin-top: 0;
 }
 
 .hero-btn {
@@ -2182,7 +2383,8 @@ function navigateTo(path) {
 /* Align with el-card style used by inventory/statistic pages. */
 .section-panel,
 .hero-content,
-.lifecycle-card {
+.lifecycle-card,
+.changelog-card {
   border-color: #edf0f5;
   box-shadow: 0 6px 18px rgba(16, 24, 40, 0.12);
 }
@@ -2337,10 +2539,322 @@ function navigateTo(path) {
 .workflow-metric--red .workflow-metric__saving { color: #ef5454; }
 .workflow-metric--cyan .workflow-metric__saving { color: #0891b2; }
 
+.latest-update {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 220px;
+  padding: 16px 18px 18px;
+  border: 1px solid #d7e3f8;
+  border-left: 4px solid #8eaddf;
+  border-radius: 12px;
+  background: linear-gradient(160deg, #f7f9ff, #fff 52%, #fff7fb);
+  box-shadow: 0 10px 24px rgba(90, 130, 210, 0.08);
+}
+
+.latest-update__kicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #3d62b5;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.latest-update h3 {
+  margin: 10px 0 0;
+  font-size: 18px;
+  line-height: 1.4;
+  background: linear-gradient(90deg, #5c86f6, #e989c8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.latest-update .changelog-modules {
+  margin-top: 10px;
+}
+
+.latest-update ul {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.hero-highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.hero-highlight {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 78px;
+  padding: 12px 12px 10px;
+  border-radius: 10px;
+  border: 1px solid #e8edf5;
+}
+
+.hero-highlight em {
+  font-style: normal;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.hero-highlight span {
+  color: #667085;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hero-highlight.is-sold {
+  border-left: 3px solid #e989c8;
+  background: linear-gradient(160deg, #fef6fb, #fff 58%, #fffbfd);
+}
+
+.hero-highlight.is-sold em { color: #d46eae; }
+
+.hero-highlight.is-stocked {
+  border-left: 3px solid #2f6fe0;
+  background: linear-gradient(160deg, #f3f7ff, #fff 58%, #fbfdff);
+}
+
+.hero-highlight.is-stocked em { color: #2f6fe0; }
+
+.hero-highlight.is-cost {
+  border-left: 3px solid #8eaddf;
+  background: linear-gradient(160deg, #f7f9ff, #fff 58%, #fff7fb);
+}
+
+.hero-highlight.is-cost em {
+  background: linear-gradient(90deg, #5c86f6, #e989c8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.changelog-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 20px 20px 16px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.changelog-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.changelog-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.changelog-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 6px;
+  background: var(--overview-primary-soft);
+}
+
+.changelog-icon {
+  color: var(--overview-primary);
+  font-size: 16px;
+}
+
+.changelog-heading {
+  min-width: 0;
+}
+
+.changelog-heading strong {
+  display: block;
+  color: #303133;
+  font-size: var(--overview-font-md);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.changelog-heading small {
+  display: block;
+  margin-top: 4px;
+  color: #667085;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.changelog-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.changelog-filter-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.changelog-filter-label {
+  flex: 0 0 36px;
+  padding-top: 6px;
+  color: #667085;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.changelog-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.changelog-filter {
+  border: 1px solid #dcdfe6;
+  background: #fff;
+  color: #606266;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.changelog-filter:hover {
+  border-color: #a0cfff;
+  color: #1677ff;
+  background: #ecf5ff;
+}
+
+.changelog-filter.active {
+  border-color: #cfe5ff;
+  background: #f0f7ff;
+  color: #1677ff;
+  box-shadow: none;
+}
+
+.changelog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+
+.changelog-item {
+  padding: 12px 14px;
+  border: 1px solid #e8edf5;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #fbfcff, #fff 70%);
+}
+
+.changelog-item.is-latest {
+  border-color: #d7e3f8;
+  background: linear-gradient(160deg, #f7f9ff, #fff 52%, #fff7fb);
+  box-shadow: 0 8px 18px rgba(90, 130, 210, 0.08);
+}
+
+.changelog-item__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.changelog-item__date {
+  color: #667085;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.changelog-modules,
+.changelog-chip {
+  display: inline-flex;
+  align-items: center;
+}
+
+.changelog-modules {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.changelog-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #eef2f7;
+  color: #475569;
+}
+
+.changelog-chip.is-vendor { background: #eaf3ff; color: #1677ff; }
+.changelog-chip.is-inventory { background: #e8f8ef; color: #16803d; }
+.changelog-chip.is-order { background: #e9f8fa; color: #0891b2; }
+.changelog-chip.is-live { background: #fdeef6; color: #c45b96; }
+.changelog-chip.is-platform { background: #efe9ff; color: #7c3aed; }
+.changelog-chip.is-crm { background: #fff7e8; color: #d97706; }
+.changelog-chip.is-basic { background: #fff7e8; color: #9a640f; }
+.changelog-chip.is-system { background: #f1f5f9; color: #64748b; }
+
+.changelog-item h3 {
+  margin: 0;
+  color: #101828;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.changelog-item ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.changelog-item li + li {
+  margin-top: 4px;
+}
+
 @media (max-width: 768px) {
   .workflow-steps,
   .workflow-comparison {
     grid-template-columns: 1fr;
+  }
+
+  .changelog-list {
+    max-height: none;
+  }
+
+  .hero-highlights,
+  .changelog-filter-row {
+    grid-template-columns: 1fr;
+    flex-direction: column;
+  }
+
+  .changelog-filter-label {
+    padding-top: 0;
   }
 
   .hero-content {
