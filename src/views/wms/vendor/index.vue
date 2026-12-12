@@ -70,9 +70,16 @@
           v-if="canPreviewSettlement"
           type="success"
           icon="Money"
-          :loading="previewLoading"
+          :loading="previewLoading && settlementEntryMode === 'smart'"
           @click="openSettlementPreview"
         >{{ text('智能结算', 'Smart settlement') }}</el-button>
+        <el-button
+          v-if="canPreviewSettlement"
+          type="warning"
+          icon="Plus"
+          :loading="previewLoading && settlementEntryMode === 'manual'"
+          @click="openManualSettlement"
+        >{{ text('手动结算', 'Manual settlement') }}</el-button>
       </el-form-item>
     </el-form>
 
@@ -332,13 +339,17 @@
 
     <el-dialog
       v-model="supplierSelectVisible"
-      :title="text('选择结算供货商', 'Select settlement supplier')"
+      :title="settlementEntryMode === 'manual'
+        ? text('选择手动结算供货商', 'Select supplier for manual settlement')
+        : text('选择结算供货商', 'Select settlement supplier')"
       width="480px"
       append-to-body
       destroy-on-close
     >
       <el-alert
-        :title="text('智能结算不会使用当前列表的商品、SKU、状态或时间筛选，只结算这里选择的供货商。', 'Smart settlement ignores the current item, SKU, status and date filters, and uses only the supplier selected here.')"
+        :title="settlementEntryMode === 'manual'
+          ? text('手动结算不会加载该供货商全部智能结算明细，进入后直接搜索并勾选要强制结算的 SKU。', 'Manual settlement skips the full smart-settlement list and opens SKU search for forced settlement.')
+          : text('智能结算不会使用当前列表的商品、SKU、状态或时间筛选，只结算这里选择的供货商。', 'Smart settlement ignores the current item, SKU, status and date filters, and uses only the supplier selected here.')"
         type="info"
         show-icon
         :closable="false"
@@ -359,14 +370,18 @@
       <template #footer>
         <el-button @click="supplierSelectVisible = false">{{ text('取消', 'Cancel') }}</el-button>
         <el-button type="primary" :loading="previewLoading" @click="loadSettlementPreview">
-          {{ text('生成结算明细', 'Generate details') }}
+          {{ settlementEntryMode === 'manual'
+            ? text('选择强制结算 SKU', 'Select forced-settlement SKUs')
+            : text('生成结算明细', 'Generate details') }}
         </el-button>
       </template>
     </el-dialog>
 
     <el-dialog
       v-model="previewVisible"
-      :title="text('智能结算金额预览', 'Smart settlement preview')"
+      :title="settlementEntryMode === 'manual'
+        ? text('手动结算预览', 'Manual settlement preview')
+        : text('智能结算金额预览', 'Smart settlement preview')"
       width="92%"
       top="4vh"
       append-to-body
@@ -462,8 +477,15 @@
 
       <div class="preview-toolbar">
         <el-button type="warning" plain icon="Plus" @click="openForceSkuDialog">
-          {{ text('手工添加 SKU 强制结算', 'Add SKU for forced settlement') }}
+          {{ settlementEntryMode === 'manual'
+            ? text('继续添加 SKU', 'Add more SKUs')
+            : text('手工添加 SKU 强制结算', 'Add SKU for forced settlement') }}
         </el-button>
+        <el-select v-model="previewTypeFilter" style="width: 160px" @change="previewPagination.pageNum = 1">
+          <el-option :label="text('全部类型', 'All types')" value="ALL" />
+          <el-option :label="text('正常结算', 'Normal')" value="NORMAL" />
+          <el-option :label="text('强制结算', 'Forced')" value="FORCED" />
+        </el-select>
         <span class="preview-toolbar__tip">
           {{ text('强制结算金额会计入累计已结算；以后满足正常结算条件时自动扣除。', 'Forced amounts are added to settled totals and deducted from future normal settlements.') }}
         </span>
@@ -547,7 +569,7 @@
         <el-table-column :label="text('本次待结算', 'Pending')" align="right" width="165" class-name="amount-column">
           <template #default="{ row }">
             <el-input-number
-              v-model="row.pendingSettlementAmount"
+              :model-value="Number(row.pendingSettlementAmount)"
               :min="settlementAmountMin(row)"
               :max="settlementAmountMax(row)"
               :precision="2"
@@ -555,7 +577,8 @@
               size="small"
               class="force-amount-input"
               :placeholder="text('输入金额', 'Amount')"
-              @change="handlePreviewAmountChange(row)"
+              @update:model-value="value => setPreviewLineAmount(row, value)"
+              @change="value => setPreviewLineAmount(row, value)"
             />
           </template>
         </el-table-column>
@@ -578,9 +601,9 @@
           </template>
         </el-table-column>
       </el-table>
-      <div v-show="(preview.lines || []).length > 0" class="preview-pagination">
+      <div v-show="filteredPreviewLines.length > 0" class="preview-pagination">
         <pagination
-          :total="(preview.lines || []).length"
+          :total="filteredPreviewLines.length"
           v-model:page="previewPagination.pageNum"
           v-model:limit="previewPagination.pageSize"
           :page-sizes="[20, 50, 100, 200]"
@@ -619,14 +642,18 @@
 
     <el-dialog
       v-model="forceSkuVisible"
-      :title="text('选择强制结算 SKU', 'Select forced-settlement SKUs')"
+      :title="settlementEntryMode === 'manual'
+        ? text('选择要结算的 SKU', 'Select SKUs to settle')
+        : text('选择强制结算 SKU', 'Select forced-settlement SKUs')"
       width="78%"
       top="7vh"
       append-to-body
       destroy-on-close
     >
       <el-alert
-        :title="text('仅显示当前供货商仍有剩余可强制结算金额的已采购 SKU，已结清的不再显示；翻页或查询时会保留全部已选项。已在结算明细中的 SKU 会同步原行勾选状态，不会重复新增结算明细。', 'Only purchased SKUs with a positive remaining forced-settlement amount are shown; fully settled SKUs are excluded. Selections are retained across pages and searches. Existing preview SKUs sync their selection instead of creating duplicates.')"
+        :title="settlementEntryMode === 'manual'
+          ? text('显示当前供货商仍可正常结算或强制结算的已采购 SKU。已售待结按正常结算加入，未出库有剩余金额的按强制结算加入。已结清的不再显示。', 'Shows purchased SKUs that can still be settled normally or by force. Sold pending items are added as normal settlement; unsold remaining amounts are added as forced settlement.')
+          : text('仅显示当前供货商仍有剩余可强制结算金额的已采购 SKU，已结清的不再显示；翻页或查询时会保留全部已选项。已在结算明细中的 SKU 会同步原行勾选状态，不会重复新增结算明细。', 'Only purchased SKUs with a positive remaining forced-settlement amount are shown; fully settled SKUs are excluded. Selections are retained across pages and searches. Existing preview SKUs sync their selection instead of creating duplicates.')"
         type="warning"
         show-icon
         :closable="false"
@@ -638,6 +665,13 @@
         </el-form-item>
         <el-form-item :label="text('商品', 'Item')">
           <el-input v-model="forceSkuQuery.itemName" clearable @keyup.enter="searchForceSkuCandidates" />
+        </el-form-item>
+        <el-form-item v-if="settlementEntryMode === 'manual'" :label="text('结算类型', 'Type')">
+          <el-select v-model="forceSkuQuery.settleKind" style="width: 160px" @change="searchForceSkuCandidates">
+            <el-option :label="text('全部类型', 'All types')" value="ALL" />
+            <el-option :label="text('正常结算', 'Normal')" value="NORMAL" />
+            <el-option :label="text('强制结算', 'Forced')" value="FORCED" />
+          </el-select>
         </el-form-item>
         <el-form-item>
           <el-button type="primary" icon="Search" @click="searchForceSkuCandidates">{{ text('查询', 'Search') }}</el-button>
@@ -656,6 +690,13 @@
         @select-all="handleForceSkuSelectAll"
       >
         <el-table-column type="selection" width="52" :selectable="canSelectForceSku" />
+        <el-table-column v-if="settlementEntryMode === 'manual'" :label="text('结算类型', 'Type')" width="110">
+          <template #default="{ row }">
+            <el-tag :type="isNormalSettleCandidate(row) ? 'success' : 'warning'" effect="plain">
+              {{ isNormalSettleCandidate(row) ? text('正常结算', 'Normal') : text('强制结算', 'Forced') }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="SKU" prop="skuCode" min-width="140" />
         <el-table-column :label="text('商品', 'Item')" prop="itemName" min-width="190" show-overflow-tooltip />
         <el-table-column :label="text('商品数量', 'Product qty')" width="110" align="right">
@@ -670,8 +711,8 @@
         <el-table-column :label="text('累计已结算', 'Settled')" width="135" align="right">
           <template #default="{ row }">{{ money(row.settledAmount) }}</template>
         </el-table-column>
-        <el-table-column :label="text('剩余可强制结算', 'Available to force')" width="165" align="right">
-          <template #default="{ row }">{{ money(forceCandidateRemainingAmount(row)) }}</template>
+        <el-table-column :label="settlementEntryMode === 'manual' ? text('本次可结算', 'Available now') : text('剩余可强制结算', 'Available to force')" width="165" align="right">
+          <template #default="{ row }">{{ money(manualCandidateAmount(row)) }}</template>
         </el-table-column>
       </el-table>
       <div v-show="forceSkuTotal > 0" class="force-sku-pagination">
@@ -688,7 +729,9 @@
             <span>{{ text('当前勾选结算总额', 'Selected settlement total') }}</span>
             <strong>{{ money(forceSkuSelectedAmount) }}</strong>
             <div class="force-sku-selected-summary__tip">
-              {{ text('含跨页勾选；已有明细按本次金额，新增 SKU 按剩余可强制结算金额。', 'Includes selections across pages. Existing lines use their current settlement amounts; new SKUs use the remaining amount available to force.') }}
+              {{ settlementEntryMode === 'manual'
+                ? text('含跨页勾选；已售待结按正常可结算金额加入，未出库剩余按强制结算金额加入。', 'Includes selections across pages. Sold pending items use the normal amount; unsold remaining amounts use forced settlement.')
+                : text('含跨页勾选；已有明细按本次金额，新增 SKU 按剩余可强制结算金额。', 'Includes selections across pages. Existing lines use their current settlement amounts; new SKUs use the remaining amount available to force.') }}
             </div>
           </div>
           <div class="force-sku-footer__actions">
@@ -719,7 +762,8 @@ import {
   getSupplierSettlementRecord,
   getSupplierSkuSummary,
   listSupplierSkuOverview,
-  previewSupplierSettlement
+  previewSupplierSettlement,
+  startManualSupplierSettlement
 } from '@/api/wms/supplierSettlement'
 
 const { proxy } = getCurrentInstance()
@@ -731,6 +775,7 @@ const previewLoading = ref(false)
 const confirmLoading = ref(false)
 const supplierSelectVisible = ref(false)
 const previewVisible = ref(false)
+const settlementEntryMode = ref('smart')
 const supplierSelectRef = ref()
 const rows = ref([])
 const total = ref(0)
@@ -747,9 +792,16 @@ const settlementTargetAmount = ref()
 const settlementExecutionDate = ref(businessToday())
 const settlementPaymentDate = ref()
 const settlementMemo = ref('')
+const previewAmountVersion = ref(0)
+const previewTypeFilter = ref('ALL')
+const filteredPreviewLines = computed(() => {
+  const lines = preview.value.lines || []
+  if (previewTypeFilter.value === 'ALL') return lines
+  return lines.filter(line => line.settlementType === previewTypeFilter.value)
+})
 const previewPageLines = computed(() => {
   const start = (previewPagination.pageNum - 1) * previewPagination.pageSize
-  return (preview.value.lines || []).slice(start, start + previewPagination.pageSize)
+  return filteredPreviewLines.value.slice(start, start + previewPagination.pageSize)
 })
 const selectedPreviewLines = computed(() => (preview.value.lines || [])
   .filter(line => previewSelectionCache.value.has(String(line.skuId))))
@@ -778,7 +830,7 @@ const forceSkuSelectedAmount = computed(() => {
     const existingLine = existingBySku.get(String(row.skuId))
     const amount = existingLine
       ? existingLine.pendingSettlementAmount
-      : (canSelectForceSku(row) ? forceCandidateRemainingAmount(row) : 0)
+      : (canSelectForceSku(row) ? manualCandidateAmount(row) : 0)
     return totalCents + amountInCents(amount)
   }, 0) / 100
 })
@@ -788,7 +840,8 @@ const forceSkuQuery = reactive({
   pageNum: 1,
   pageSize: 10,
   skuCode: undefined,
-  itemName: undefined
+  itemName: undefined,
+  settleKind: 'ALL'
 })
 const settlementSelection = reactive({
   supplierId: undefined
@@ -1095,6 +1148,7 @@ function onMoneyCardClick(card) {
 const canPreviewSettlement = computed(() => identityResolved.value && !isSupplierUser.value && !!proxy?.$auth?.hasPermi('wms:vendor:settlement:preview'))
 
 const settlementPreview = computed(() => {
+  previewAmountVersion.value
   const lines = selectedPreviewLines.value
   const result = { ...preview.value, lines, skuCount: lines.length }
   const aggregateFields = [
@@ -1120,12 +1174,23 @@ function updatePreviewSelectionCache(candidates, lines) {
   previewSelectionCache.value = nextCache
 }
 
+let previewSelectionSyncing = 0
+
 function handlePreviewSelect(lines, row) {
+  if (previewSelectionSyncing) return
   updatePreviewSelectionCache([row], lines)
 }
 
 function handlePreviewSelectAll(lines) {
+  if (previewSelectionSyncing) return
   updatePreviewSelectionCache(previewPageLines.value, lines)
+}
+
+function setPreviewLineAmount(row, value) {
+  if (!row) return
+  row.pendingSettlementAmount = value
+  previewAmountVersion.value += 1
+  handlePreviewAmountChange(row)
 }
 
 async function handlePreviewAmountChange(row) {
@@ -1141,13 +1206,19 @@ async function handlePreviewAmountChange(row) {
 }
 
 async function restorePreviewPageSelection() {
-  await nextTick()
-  previewTableRef.value?.clearSelection()
-  for (const line of previewPageLines.value) {
-    previewTableRef.value?.toggleRowSelection(
-      line,
-      previewSelectionCache.value.has(String(line.skuId))
-    )
+  previewSelectionSyncing += 1
+  try {
+    await nextTick()
+    previewTableRef.value?.clearSelection()
+    for (const line of previewPageLines.value) {
+      previewTableRef.value?.toggleRowSelection(
+        line,
+        previewSelectionCache.value.has(String(line.skuId))
+      )
+    }
+    await nextTick()
+  } finally {
+    previewSelectionSyncing -= 1
   }
 }
 
@@ -1244,6 +1315,7 @@ async function applySettlementTarget(showSuccess = true) {
     return false
   }
   previewSelectionCache.value = allocatedLines
+  previewAmountVersion.value += 1
   await restorePreviewPageSelection()
   if (showSuccess) {
     if (targetWasClamped) {
@@ -1304,9 +1376,24 @@ function forceCandidateRemainingAmount(row) {
   return forceRemainingAmount(row)
 }
 
+function isNormalSettleCandidate(row) {
+  return Number(row?.soldQuantity || 0) > 0 && Number(row?.pendingSettlementAmount || 0) !== 0
+}
+
+function manualCandidateAmount(row) {
+  if (settlementEntryMode.value === 'manual' && isNormalSettleCandidate(row)) {
+    return Number(row.pendingSettlementAmount || 0)
+  }
+  return forceCandidateRemainingAmount(row)
+}
+
 function canSelectForceSku(row) {
   const alreadyAdded = (preview.value.lines || []).some(line => String(line.skuId) === String(row.skuId))
-  return alreadyAdded || forceCandidateRemainingAmount(row) > 0
+  if (alreadyAdded) return true
+  if (settlementEntryMode.value === 'manual') {
+    return isNormalSettleCandidate(row) || forceCandidateRemainingAmount(row) > 0
+  }
+  return forceCandidateRemainingAmount(row) > 0
 }
 
 function updateForceSkuSelectionCache(candidates, lines) {
@@ -1339,6 +1426,7 @@ async function openForceSkuDialog() {
   forceSkuQuery.pageNum = 1
   forceSkuQuery.skuCode = undefined
   forceSkuQuery.itemName = undefined
+  forceSkuQuery.settleKind = 'ALL'
   forceSkuSelectionCache.value = new Map(
     selectedPreviewLines.value.map(row => [String(row.skuId), row])
   )
@@ -1352,7 +1440,7 @@ async function loadForceSkuCandidates() {
   try {
     const response = await listSupplierSkuOverview({
       supplierId: preview.value.supplierId,
-      quantityStatus: 'FORCE_AVAILABLE',
+      quantityStatus: forceSkuQuantityStatus(),
       skuCode: forceSkuQuery.skuCode,
       itemName: forceSkuQuery.itemName,
       pageNum: forceSkuQuery.pageNum,
@@ -1374,6 +1462,13 @@ async function loadForceSkuCandidates() {
   }
 }
 
+function forceSkuQuantityStatus() {
+  if (settlementEntryMode.value !== 'manual') return 'FORCE_AVAILABLE'
+  if (forceSkuQuery.settleKind === 'NORMAL') return 'UNSETTLED'
+  if (forceSkuQuery.settleKind === 'FORCED') return 'MANUAL_FORCED'
+  return 'MANUAL_AVAILABLE'
+}
+
 function searchForceSkuCandidates() {
   forceSkuQuery.pageNum = 1
   loadForceSkuCandidates()
@@ -1383,6 +1478,7 @@ function resetForceSkuQuery() {
   forceSkuQuery.pageNum = 1
   forceSkuQuery.skuCode = undefined
   forceSkuQuery.itemName = undefined
+  forceSkuQuery.settleKind = 'ALL'
   loadForceSkuCandidates()
 }
 
@@ -1422,12 +1518,50 @@ function toForcedSettlementLine(row) {
   }
 }
 
+function toManualSettlementLine(row) {
+  if (!isNormalSettleCandidate(row)) return toForcedSettlementLine(row)
+  const soldQuantity = Number(row.soldQuantity || 0)
+  const returnedQuantity = Number(row.returnedQuantity || 0)
+  const unitPrice = Number(row.unitCost || 0)
+  const pending = Number(row.pendingSettlementAmount || 0)
+  return {
+    supplierId: row.supplierId,
+    supplierName: row.supplierName,
+    supplierShortName: row.supplierShortName,
+    itemId: row.itemId,
+    skuId: row.skuId,
+    skuCode: row.skuCode,
+    itemName: row.itemName,
+    mainThumbUrl: row.mainThumbUrl,
+    createdTime: row.createdTime,
+    productQuantity: row.productQuantity,
+    platformSoldQuantity: row.platformSoldQuantity,
+    offPlatformSoldQuantity: row.offPlatformSoldQuantity,
+    soldQuantity: row.soldQuantity,
+    platformSoldOrderNumbers: row.platformSoldOrderNumbers,
+    returnedQuantity: row.returnedQuantity,
+    settleableQuantity: Math.min(
+      Math.max(soldQuantity - returnedQuantity, 0),
+      Number(row.productQuantity || 0)
+    ).toFixed(2),
+    unitPrice: row.unitCost,
+    grossAmount: (soldQuantity * unitPrice).toFixed(2),
+    returnDeductionAmount: (returnedQuantity * unitPrice).toFixed(2),
+    totalSettlementAmount: row.totalSettlementAmount,
+    settledAmount: row.settledAmount,
+    pendingSettlementAmount: pending,
+    availableSettlementAmount: pending,
+    settlementType: 'NORMAL',
+    remark: ''
+  }
+}
+
 async function addForcedSkuLines() {
   const existingBySku = new Map((preview.value.lines || []).map(line => [String(line.skuId), line]))
   const selectedSkuIds = new Set(forceSkuSelected.value.map(row => String(row.skuId)))
   const addedLines = forceSkuSelected.value
     .filter(row => !existingBySku.has(String(row.skuId)) && canSelectForceSku(row))
-    .map(toForcedSettlementLine)
+    .map(row => settlementEntryMode.value === 'manual' ? toManualSettlementLine(row) : toForcedSettlementLine(row))
   preview.value.lines.push(...addedLines)
   const nextPreviewCache = new Map(previewSelectionCache.value)
   for (const line of addedLines) nextPreviewCache.set(String(line.skuId), line)
@@ -1436,7 +1570,12 @@ async function addForcedSkuLines() {
     else nextPreviewCache.delete(skuId)
   }
   previewSelectionCache.value = nextPreviewCache
+  previewAmountVersion.value += 1
   forceSkuVisible.value = false
+  if (!previewVisible.value) {
+    previewVisible.value = true
+    await nextTick()
+  }
   await restorePreviewPageSelection()
 }
 
@@ -1614,6 +1753,13 @@ async function handleExport() {
 }
 
 function openSettlementPreview() {
+  settlementEntryMode.value = 'smart'
+  settlementSelection.supplierId = undefined
+  supplierSelectVisible.value = true
+}
+
+function openManualSettlement() {
+  settlementEntryMode.value = 'manual'
   settlementSelection.supplierId = undefined
   supplierSelectVisible.value = true
 }
@@ -1621,11 +1767,38 @@ function openSettlementPreview() {
 async function loadSettlementPreview() {
   const valid = await supplierSelectRef.value?.validate().catch(() => false)
   if (!valid) return
+  if (settlementEntryMode.value === 'manual') {
+    await startManualSettlementSession(settlementSelection.supplierId)
+    supplierSelectVisible.value = false
+    await openForceSkuDialog()
+    return
+  }
   await generateSettlementPreview(settlementSelection.supplierId)
   supplierSelectVisible.value = false
 }
 
+async function startManualSettlementSession(supplierId) {
+  previewLoading.value = true
+  try {
+    const response = await startManualSupplierSettlement({ supplierId })
+    const result = response.data || { lines: [] }
+    preview.value = {
+      ...result,
+      lines: []
+    }
+    settlementTargetAmount.value = undefined
+    settlementExecutionDate.value = businessToday()
+    settlementPaymentDate.value = undefined
+    settlementMemo.value = ''
+    previewSelectionCache.value = new Map()
+    previewTypeFilter.value = 'ALL'
+  } finally {
+    previewLoading.value = false
+  }
+}
+
 async function generateSettlementPreview(supplierId) {
+  settlementEntryMode.value = 'smart'
   previewLoading.value = true
   try {
     const response = await previewSupplierSettlement({ supplierId })
@@ -1644,6 +1817,7 @@ async function generateSettlementPreview(supplierId) {
     settlementPaymentDate.value = undefined
     settlementMemo.value = ''
     previewSelectionCache.value = new Map()
+    previewTypeFilter.value = 'ALL'
     previewVisible.value = true
     await nextTick()
     await selectAllPreviewLines()
@@ -2332,6 +2506,14 @@ onMounted(async () => {
 .preview-alert,
 .preview-summary {
   margin-bottom: 16px;
+}
+
+.preview-summary :deep(.el-descriptions-item__content) {
+  white-space: nowrap;
+}
+
+.preview-summary :deep(.el-descriptions-item__cell) {
+  overflow: visible;
 }
 
 .preview-toolbar {
