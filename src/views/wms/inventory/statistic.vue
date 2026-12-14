@@ -37,7 +37,16 @@
           </el-col>
           <el-col v-if="showField('supplier') && !isSupplierUser" :xs="24" :sm="24" :md="supplierFilterColSpan" :lg="supplierFilterColSpan">
             <el-form-item :label="tr('供应商')" prop="supplierId">
-              <el-select v-model="queryParams.supplierId" :placeholder="tr('请选择供应商')" clearable filterable style="width: 100%">
+              <el-select
+                v-model="queryParams.supplierId"
+                multiple
+                clearable
+                filterable
+                collapse-tags
+                :max-collapse-tags="1"
+                :placeholder="tr('可多选')"
+                style="width: 100%"
+              >
                 <el-option :label="tr('Luxeaf 自有')" :value="-1" />
                 <el-option v-for="s in supplierOptions" :key="s.id" :label="s.supplierName" :value="s.id" />
               </el-select>
@@ -67,8 +76,13 @@
                 :data="itemCategoryTreeSelectList"
                 :props="{ value: 'id', label: 'label', children: 'children' }"
                 value-key="id"
-                :placeholder="tr('请选择')"
+                :placeholder="tr('可多选')"
+                multiple
+                collapse-tags
+                :max-collapse-tags="1"
+                show-checkbox
                 check-strictly
+                check-on-click-node
                 clearable
                 filterable
                 style="width: 100%"
@@ -470,7 +484,7 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column v-if="showField('supplier')" :label="tr('供应商')" :min-width="isEn ? 140 : 120" align="center" show-overflow-tooltip>
+          <el-table-column v-if="showField('supplier') && !isSupplierUser" :label="tr('供应商')" :min-width="isEn ? 140 : 120" align="center" show-overflow-tooltip>
             <template #default="{ row }">{{ formatSupplierName(row) }}</template>
           </el-table-column>
         </template>
@@ -546,7 +560,7 @@
               <strong v-if="warehouseRoomLabel(row)" class="warehouse-location__room">{{ warehouseRoomLabel(row) }}</strong>{{ warehouseNameRest(row) }}
             </template>
           </el-table-column>
-          <el-table-column v-if="showField('supplier')" :label="tr('供应商')" :min-width="isEn ? 140 : 120" align="center" show-overflow-tooltip>
+          <el-table-column v-if="showField('supplier') && !isSupplierUser" :label="tr('供应商')" :min-width="isEn ? 140 : 120" align="center" show-overflow-tooltip>
             <template #default="{ row }">{{ formatSupplierName(row) }}</template>
           </el-table-column>
         </template>
@@ -982,8 +996,8 @@ const createDefaultQueryParams = () => ({
   warehouseId: undefined,
   itemName: undefined,
   skuCode: undefined,
-  itemCategory: undefined,
-  supplierId: undefined,
+  itemCategory: [],
+  supplierId: [],
   itemBrand: [],
   itemCondition: undefined,
   year: undefined,
@@ -1494,6 +1508,9 @@ function formatTime(t) {
 
 const getCurrentQuery = () => {
   const query = { ...queryParams.value }
+  if (isSupplierUser.value) {
+    delete query.supplierId
+  }
   // 从平台订单定位时精确匹配 SKU；手动搜索其他 SKU 仍使用原有模糊查询。
   query.skuCodeExact = String(route.query.fromPlatformOrder || '') === '1'
     && String(route.query.skuCode || '').trim() === String(query.skuCode || '').trim() || undefined

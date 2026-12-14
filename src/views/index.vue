@@ -24,13 +24,6 @@
             >
               {{ t('overviewDashboard.viewGuidelines') }}
             </el-button>
-            <el-button
-              class="hero-btn hero-btn-secondary"
-              @click="openLuxeAf"
-            >
-              {{ t('overviewDashboard.aboutStudio') }}
-              <el-icon class="btn-arrow"><ArrowRight /></el-icon>
-            </el-button>
           </div>
 
           <div class="hero-intro">
@@ -781,10 +774,6 @@ function getModuleSummary(item) {
     return specific
   }
   return t(`overviewDashboard.moduleSummaries.${item.category}`) || t('overviewDashboard.moduleSummaries.system')
-}
-
-function openLuxeAf() {
-  window.open('https://www.codemw.com/', '_blank', 'noopener,noreferrer')
 }
 
 async function scrollTo(id) {
@@ -1921,15 +1910,15 @@ function navigateTo(path) {
 .hero-intro__tab {
   flex: 1;
   min-width: 0;
-  height: 36px;
-  padding: 0 8px;
+  height: 42px;
+  padding: 0 10px;
   border: none;
   background: transparent;
   color: #667085;
   border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
+  font-size: var(--overview-font-md);
+  font-weight: 700;
+  line-height: 1.25;
   cursor: pointer;
 }
 
