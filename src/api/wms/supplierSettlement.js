@@ -24,6 +24,14 @@ export function previewSupplierSettlement(query) {
   })
 }
 
+export function startManualSupplierSettlement(query) {
+  return request({
+    url: '/wms/supplier-settlement/settlement/manual-preview',
+    method: 'get',
+    params: query
+  })
+}
+
 export function confirmSupplierSettlement(data) {
   return request({
     url: '/wms/supplier-settlement/settlement/confirm',
