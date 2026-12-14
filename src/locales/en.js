@@ -133,7 +133,6 @@ export default {
     enterWorkspace: 'Enter Workspace',
     browseFeatures: 'Browse Features',
     viewGuidelines: 'View Operation Notes',
-    aboutStudio: 'About CODE MW',
     heroPanelAdvantages: 'Our advantages',
     heroPanelWorkflow: 'Automated workflow',
     heroPanelComparison: 'Efficiency gains',

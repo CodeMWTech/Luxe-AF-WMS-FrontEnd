@@ -884,6 +884,9 @@
           <el-table-column :label="t('分类')" prop="categoryName" min-width="120" />
           <el-table-column :label="t('品牌')" prop="brandName" min-width="120" />
           <el-table-column :label="t('采购人')" prop="consignInfo" min-width="110" />
+          <el-table-column :label="t('创建时间')" width="180">
+            <template #default="{ row }">{{ formatCreateTime(row.createTime) }}</template>
+          </el-table-column>
           <el-table-column :label="t('未入库')" width="90" align="right">
             <template #default="{ row }">{{ formatQty(row.unstocked) }}</template>
           </el-table-column>
@@ -1042,6 +1045,7 @@ const EN = {
   分类: 'Category',
   商品: 'Item',
   采购人: 'Purchaser',
+  创建时间: 'Created at',
   全部分类: 'All categories',
   输入分类名: 'Type a category',
   输入品牌名: 'Type a brand',
@@ -2379,6 +2383,11 @@ const rateText = (stocked, sold) => {
 
 function formatQty(value) {
   return Number(value || 0).toLocaleString()
+}
+
+function formatCreateTime(value) {
+  if (value === null || value === undefined || value === '') return '--'
+  return String(value).replace('T', ' ').slice(0, 19)
 }
 function chartClass(id) {
   return { 'is-on': focusId.value === id, 'is-mini': focusId.value && focusId.value !== id }

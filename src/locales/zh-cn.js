@@ -133,7 +133,6 @@ export default {
     enterWorkspace: '进入工作台',
     browseFeatures: '浏览功能',
     viewGuidelines: '查看操作注意事项',
-    aboutStudio: '关于CODE MW',
     heroPanelAdvantages: '我们的优势',
     heroPanelWorkflow: '自动化业务流程',
     heroPanelComparison: '效率对比',
