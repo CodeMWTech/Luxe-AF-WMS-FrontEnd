@@ -115,9 +115,11 @@
             <dict-tag :options="translatedHistoryTypeOptions" :value="row.orderType"/>
           </template>
         </el-table-column>
-        <el-table-column :label="tr('仓库')" min-width="160" show-overflow-tooltip>
+        <el-table-column :label="tr('仓库')" min-width="200">
           <template #default="{ row }">
-            <div>{{ row.locationName || useWmsStore().warehouseMap.get(row.warehouseId)?.warehouseName }}</div>
+            <div class="warehouse-location">
+              <strong v-if="warehouseNameParts(row).room" class="warehouse-location__room">{{ warehouseNameParts(row).room }}</strong>{{ warehouseNameParts(row).rest }}
+            </div>
           </template>
         </el-table-column>
         <el-table-column :label="tr('操作前')" align="right" min-width="110">
@@ -215,6 +217,24 @@ const queryParams = ref({
 })
 
 const tr = (text) => translateByMap(text, settingsStore.language || 'zh-cn')
+
+/** 库存记录后端是「总仓 / 子仓」，展示改为子仓在前并加粗。 */
+function warehouseNameParts(row) {
+  const full = String(
+    row?.locationName
+    || useWmsStore().warehouseMap.get(row.warehouseId)?.warehouseName
+    || ''
+  ).trim()
+  if (!full) return { room: '', rest: '-' }
+  const sep = ' / '
+  const at = full.lastIndexOf(sep)
+  if (at > 0) {
+    const parent = full.slice(0, at)
+    const child = full.slice(at + sep.length).trim()
+    return { room: child || full, rest: child ? ` / ${parent}` : '' }
+  }
+  return { room: full, rest: '' }
+}
 
 const isEn = computed(() => (settingsStore.language || 'zh-cn') === 'en')
 const formLabelWidth = computed(() => (isEn.value ? '120px' : '80px'))
@@ -457,6 +477,16 @@ onMounted(() => {
   white-space: normal;
   line-height: 1.4;
   max-height: 2.8em;
+}
+
+.inventory-history-page .warehouse-location {
+  line-height: 1.4;
+  word-break: break-word;
+  white-space: normal;
+}
+
+.inventory-history-page .warehouse-location__room {
+  font-weight: 700;
 }
 
 .inventory-history-page .item-main-image {
