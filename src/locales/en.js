@@ -160,6 +160,21 @@ export default {
     },
     changelogReleases: [
       {
+        id: '2026-12-manual-settlement-inventory',
+        month: '2026-12',
+        date: 'December 2026',
+        modules: ['vendor', 'inventory'],
+        title: 'Manual settlement, homepage log, and inventory filters',
+        items: [
+          'Purchased items can start a manual settlement without loading the full smart-settlement list.',
+          'The homepage now shows a version changelog that can be filtered by module and month.',
+          'Inventory history shows the room first in the warehouse column, and the room name is bold.',
+          'Inventory statistics support multi-select for supplier and category.',
+          'Supplier accounts with inventory statistics still only see their own goods.',
+          'Live-room analysis shows item create time on unstocked detail rows.',
+        ],
+      },
+      {
         id: '2026-12-settlement-check',
         month: '2026-12',
         date: 'December 2026',
