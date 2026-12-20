@@ -160,6 +160,19 @@ export default {
     },
     changelogReleases: [
       {
+        id: '2026-12-settled-export-preview',
+        month: '2026-12',
+        date: 'December 2026',
+        modules: ['vendor'],
+        title: 'Settled-export preview and order summary',
+        items: [
+          'Settled “Export all” now opens a preview: select a settlement to see its SKUs.',
+          'Export by settlement, by SKU, or both sheets together.',
+          'SKU columns are optional, and the detail table scrolls sideways for cost, qty, and amounts.',
+          'SKU-only Excel groups rows by settlement so orders stay separated.',
+        ],
+      },
+      {
         id: '2026-12-manual-settlement-inventory',
         month: '2026-12',
         date: 'December 2026',

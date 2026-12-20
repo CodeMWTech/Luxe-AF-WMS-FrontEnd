@@ -67,7 +67,7 @@
         icon="Download"
         :loading="exportLoading"
         :disabled="loading || total === 0"
-        @click="handleExport"
+        @click="openExportDialog"
         v-hasPermi="['wms:vendor:list']"
       >{{ text('\u5bfc\u51fa\u5168\u90e8', 'Export all') }}</el-button>
     </div>
@@ -273,6 +273,133 @@
         <el-button type="primary" :loading="dateSaving" @click="saveDates">{{ text('保存', 'Save') }}</el-button>
       </template>
     </el-dialog>
+    <el-dialog
+      v-model="exportDialogVisible"
+      :title="text('导出预览', 'Export preview')"
+      width="94%"
+      top="3vh"
+      append-to-body
+      class="settled-export-dialog"
+    >
+      <div class="export-preview-shell">
+        <el-alert
+          :title="exportModeHint"
+          type="info"
+          :closable="false"
+          show-icon
+          class="export-preview-alert"
+        />
+        <el-radio-group v-model="exportMode" class="export-mode-group" @change="onExportModeChange">
+          <el-radio-button label="BOTH">{{ text('结算单 + SKU', 'Orders + SKUs') }}</el-radio-button>
+          <el-radio-button label="SETTLEMENT">{{ text('仅结算单', 'Orders only') }}</el-radio-button>
+          <el-radio-button label="SKU">{{ text('仅 SKU', 'SKUs only') }}</el-radio-button>
+        </el-radio-group>
+        <el-descriptions :column="3" border class="preview-summary">
+          <el-descriptions-item :label="text('筛选结果', 'Filtered results')">{{ summary.recordCount }} {{ text('张', 'records') }}</el-descriptions-item>
+          <el-descriptions-item :label="text('已确认结算金额', 'Confirmed amount')">{{ money(summary.settlementAmount) }}</el-descriptions-item>
+          <el-descriptions-item :label="text('预览结算单', 'Previewing')">{{ selectedExportRecord?.settlementNo || '-' }}</el-descriptions-item>
+        </el-descriptions>
+        <div class="export-preview-paper">
+          <div v-if="exportMode !== 'SETTLEMENT'" class="export-field-block">
+            <h4>{{ text('SKU 导出字段', 'SKU columns') }}</h4>
+            <el-checkbox-group v-model="selectedSkuColumns" class="export-field-checks">
+              <el-checkbox v-for="column in skuExportColumns" :key="column.id" :label="column.id">
+                {{ text(column.zh, column.en) }}
+              </el-checkbox>
+            </el-checkbox-group>
+          </div>
+          <div class="export-preview-block">
+            <h4>{{ text('点选一张结算单预览', 'Select a settlement to preview') }}</h4>
+            <el-table
+              :data="rows"
+              border
+              stripe
+              size="small"
+              highlight-current-row
+              max-height="220"
+              :row-key="row => row.id"
+              @current-change="onExportSettlementChange"
+            >
+              <el-table-column :label="text('结算单号', 'Settlement no.')" prop="settlementNo" min-width="190" show-overflow-tooltip />
+              <el-table-column :label="text('供应商', 'Supplier')" :formatter="supplierDisplayName" min-width="160" show-overflow-tooltip />
+              <el-table-column :label="text('状态', 'Status')" width="100">
+                <template #default="{ row }">{{ statusText(row.recordStatus) }}</template>
+              </el-table-column>
+              <el-table-column label="SKU" prop="skuCount" width="70" align="right" />
+              <el-table-column :label="text('本次结算金额', 'Settlement amount')" width="140" align="right">
+                <template #default="{ row }">{{ money(row.pendingSettlementAmount) }}</template>
+              </el-table-column>
+              <el-table-column :label="text('执行日期', 'Execution date')" prop="executionDate" width="120" />
+              <el-table-column :label="text('付款日期', 'Payment date')" width="120">
+                <template #default="{ row }">{{ row.paymentDate || '-' }}</template>
+              </el-table-column>
+            </el-table>
+          </div>
+          <div v-if="exportMode !== 'SETTLEMENT'" class="export-preview-block" v-loading="exportPreviewLoading">
+            <h4>{{ text('该结算单的 SKU 明细', 'SKUs on the selected settlement') }}</h4>
+            <div class="export-sku-scroll">
+              <el-table
+                :data="exportSkuPreviewRows"
+                border
+                size="small"
+                max-height="280"
+                :empty-text="text('请先在上方点选一张结算单', 'Select a settlement above')"
+              >
+                <el-table-column v-if="hasSkuColumn('settlementNo')" :label="text('结算单号', 'Settlement no.')" min-width="180" show-overflow-tooltip>
+                  <template #default>{{ selectedExportRecord?.settlementNo || '-' }}</template>
+                </el-table-column>
+                <el-table-column v-if="hasSkuColumn('supplier')" :label="text('供应商', 'Supplier')" min-width="150" show-overflow-tooltip>
+                  <template #default>{{ supplierDisplayName(selectedExportRecord) }}</template>
+                </el-table-column>
+                <el-table-column v-if="hasSkuColumn('status')" :label="text('状态', 'Status')" width="100">
+                  <template #default>{{ statusText(selectedExportRecord?.recordStatus) }}</template>
+                </el-table-column>
+                <el-table-column v-if="hasSkuColumn('type')" :label="text('结算类型', 'Type')" width="110">
+                  <template #default="{ row }">{{ row.settlementType === 'FORCED' ? text('强制结算', 'Forced') : text('正常结算', 'Normal') }}</template>
+                </el-table-column>
+                <el-table-column v-if="hasSkuColumn('sku')" label="SKU" prop="skuCode" min-width="130" show-overflow-tooltip />
+                <el-table-column v-if="hasSkuColumn('item')" :label="text('商品', 'Item')" prop="itemName" min-width="220" show-overflow-tooltip />
+                <el-table-column v-if="hasSkuColumn('productQty')" :label="text('商品数量', 'Product qty')" width="105" align="right">
+                  <template #default="{ row }">{{ quantity(row.productQuantity) }}</template>
+                </el-table-column>
+                <el-table-column v-if="hasSkuColumn('sold')" :label="text('已售', 'Delivered')" width="90" align="right">
+                  <template #default="{ row }">{{ quantity(row.soldQuantity) }}</template>
+                </el-table-column>
+                <el-table-column v-if="hasSkuColumn('returned')" :label="text('退货', 'Returned')" width="90" align="right">
+                  <template #default="{ row }">{{ quantity(row.returnedQuantity) }}</template>
+                </el-table-column>
+                <el-table-column v-if="hasSkuColumn('settleable')" :label="text('净结算数量', 'Net qty')" width="110" align="right">
+                  <template #default="{ row }">{{ quantity(row.settleableQuantity) }}</template>
+                </el-table-column>
+                <el-table-column v-if="hasSkuColumn('unitPrice')" :label="text('单价/成本', 'Unit price / cost')" width="130" align="right">
+                  <template #default="{ row }">{{ money(row.unitPrice) }}</template>
+                </el-table-column>
+                <el-table-column v-if="hasSkuColumn('grossAmount')" :label="text('销售成本', 'Gross cost')" width="120" align="right">
+                  <template #default="{ row }">{{ money(row.grossAmount) }}</template>
+                </el-table-column>
+                <el-table-column v-if="hasSkuColumn('returnDeduction')" :label="text('退货抵扣', 'Return deduction')" width="120" align="right">
+                  <template #default="{ row }">{{ money(row.returnDeductionAmount) }}</template>
+                </el-table-column>
+                <el-table-column v-if="hasSkuColumn('totalSettlement')" :label="text('总结算金额', 'Total settlement')" width="130" align="right">
+                  <template #default="{ row }">{{ money(row.totalSettlementAmount) }}</template>
+                </el-table-column>
+                <el-table-column v-if="hasSkuColumn('settledBefore')" :label="text('结算前累计', 'Settled before')" width="125" align="right">
+                  <template #default="{ row }">{{ money(row.settledAmount) }}</template>
+                </el-table-column>
+                <el-table-column v-if="hasSkuColumn('currentAmount')" :label="text('本次结算金额', 'Current settlement')" width="140" align="right">
+                  <template #default="{ row }">{{ money(selectedExportRecord?.recordStatus === 'VOIDED' ? 0 : row.pendingSettlementAmount) }}</template>
+                </el-table-column>
+                <el-table-column v-if="hasSkuColumn('remark')" :label="text('备注', 'Remark')" prop="remark" min-width="180" show-overflow-tooltip />
+              </el-table>
+            </div>
+          </div>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="exportDialogVisible = false">{{ text('取消', 'Cancel') }}</el-button>
+        <el-button type="primary" :loading="exportLoading" @click="confirmExport">{{ text('确认导出', 'Export') }}</el-button>
+      </template>
+    </el-dialog>
     <InvoicePreviewDialog ref="invoicePreview" :title="text('发票预览', 'Invoice preview')" :name-label="text('文件名', 'File name')" :print-label="text('打印', 'Print')" :download-label="text('下载', 'Download')" :close-label="text('关闭', 'Close')" />
   </div>
 </template>
@@ -294,6 +421,31 @@ const { proxy } = getCurrentInstance()
 const router = useRouter()
 const loading = ref(false)
 const exportLoading = ref(false)
+const exportDialogVisible = ref(false)
+const exportMode = ref('BOTH')
+const exportPreviewLoading = ref(false)
+const selectedExportRecordId = ref(null)
+const skuExportColumns = [
+  { id: 'settlementNo', zh: '结算单号', en: 'Settlement no.' },
+  { id: 'supplier', zh: '供应商', en: 'Supplier' },
+  { id: 'status', zh: '状态', en: 'Status' },
+  { id: 'type', zh: '结算类型', en: 'Type' },
+  { id: 'sku', zh: 'SKU', en: 'SKU' },
+  { id: 'item', zh: '商品', en: 'Item' },
+  { id: 'productQty', zh: '商品数量', en: 'Product qty' },
+  { id: 'sold', zh: '已售', en: 'Delivered' },
+  { id: 'returned', zh: '退货', en: 'Returned' },
+  { id: 'settleable', zh: '净结算数量', en: 'Net qty' },
+  { id: 'unitPrice', zh: '单价/成本', en: 'Unit price / cost' },
+  { id: 'grossAmount', zh: '销售成本', en: 'Gross cost' },
+  { id: 'returnDeduction', zh: '退货抵扣', en: 'Return deduction' },
+  { id: 'totalSettlement', zh: '总结算金额', en: 'Total settlement' },
+  { id: 'settledBefore', zh: '结算前累计', en: 'Settled before' },
+  { id: 'currentAmount', zh: '本次结算金额', en: 'Current settlement' },
+  { id: 'remark', zh: '备注', en: 'Remark' }
+]
+const defaultSkuColumns = ['settlementNo', 'type', 'sku', 'item', 'productQty', 'sold', 'returned', 'unitPrice', 'currentAmount']
+const selectedSkuColumns = ref([...defaultSkuColumns])
 const invoiceLoadingId = ref(null)
 const invoicePreview = ref(null)
 const restoreLoadingId = ref(null)
@@ -338,6 +490,19 @@ const skuFindCountText = computed(() => {
 
 const isEnglish = computed(() => String(proxy?.$i18n?.locale || 'zh-cn').toLowerCase().startsWith('en'))
 const text = (zh, en) => isEnglish.value ? en : zh
+const exportModeHint = computed(() => {
+  if (exportMode.value === 'SETTLEMENT') {
+    return text('导出当前筛选的全部结算单，一行一张。下方预览点选后即可核对字段。', 'Exports every matching settlement, one row each. Select a row below to preview.')
+  }
+  if (exportMode.value === 'SKU') {
+    return text('导出一张 SKU 明细表。不同结算单之间会插入分组行；点选上方结算单可预览该单 SKU。勾选的字段会进入 Excel。', 'One SKU sheet. Settlements are separated by group rows. Select a settlement to preview its SKUs. Checked fields go into Excel.')
+  }
+  return text('Excel 两张表：第一张结算单汇总，第二张 SKU 明细并按结算单分组。点选上方结算单，下方显示该单 SKU。', 'Two sheets: settlement summary, then SKUs grouped by settlement. Select a settlement above to preview its SKUs.')
+})
+const selectedExportRecord = computed(() =>
+  rows.value.find(row => row.id === selectedExportRecordId.value) || null
+)
+const exportSkuPreviewRows = computed(() => selectedExportRecord.value?.lines || [])
 const canSettleDraft = computed(() => !isSupplierUser.value && !!proxy?.$auth?.hasPermi('wms:vendor:settlement:preview'))
 const canVoid = canSettleDraft
 
@@ -470,21 +635,63 @@ function resetQuery() {
   handleQuery()
 }
 
-async function handleExport() {
+function exportQuery() {
+  return {
+    supplierId: isSupplierUser.value ? undefined : queryParams.supplierId,
+    recordStatus: queryParams.recordStatus,
+    dateType: queryParams.dateType,
+    dateStart: queryParams.dateStart,
+    dateEnd: queryParams.dateEnd,
+    skuCode: queryParams.skuCode
+  }
+}
+
+function hasSkuColumn(id) {
+  return selectedSkuColumns.value.includes(id)
+}
+
+function openExportDialog() {
+  exportMode.value = 'BOTH'
+  selectedSkuColumns.value = [...defaultSkuColumns]
+  exportDialogVisible.value = true
+  const first = rows.value[0]
+  if (first) {
+    onExportSettlementChange(first)
+  }
+}
+
+function onExportModeChange() {
+  if (exportMode.value !== 'SETTLEMENT' && selectedExportRecord.value) {
+    onExportSettlementChange(selectedExportRecord.value)
+  }
+}
+
+function onExportSettlementChange(row) {
+  if (!row?.id) return
+  selectedExportRecordId.value = row.id
+  if (exportMode.value === 'SETTLEMENT') return
+  exportPreviewLoading.value = true
+  loadRecordLines(row).finally(() => {
+    exportPreviewLoading.value = false
+  })
+}
+
+async function confirmExport() {
+  if (exportMode.value !== 'SETTLEMENT' && !selectedSkuColumns.value.length) {
+    selectedSkuColumns.value = [...defaultSkuColumns]
+  }
   exportLoading.value = true
   try {
     await proxy.download(
       'wms/supplier-settlement/settlement/records/export',
       {
-        supplierId: isSupplierUser.value ? undefined : queryParams.supplierId,
-        recordStatus: queryParams.recordStatus,
-        dateType: queryParams.dateType,
-        dateStart: queryParams.dateStart,
-        dateEnd: queryParams.dateEnd,
-        skuCode: queryParams.skuCode
+        ...exportQuery(),
+        exportMode: exportMode.value,
+        skuColumns: selectedSkuColumns.value.join(',')
       },
       `${text('\u5df2\u7ed3\u7b97\u8bb0\u5f55', 'Settled_Records')}_${new Date().toISOString().slice(0, 10)}.xlsx`
     )
+    exportDialogVisible.value = false
   } finally {
     exportLoading.value = false
   }
@@ -744,6 +951,50 @@ onMounted(async () => {
   display: flex;
   justify-content: flex-end;
   margin-bottom: 16px;
+}
+
+.export-preview-shell {
+  background: #f5f7fa;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.export-preview-paper {
+  background: #fff;
+  padding: 16px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 6px;
+}
+
+.export-mode-group {
+  margin: 0 0 12px;
+}
+
+.export-preview-alert,
+.preview-summary {
+  margin-bottom: 12px;
+}
+
+.export-preview-block,
+.export-field-block {
+  margin-bottom: 16px;
+}
+
+.export-preview-block h4,
+.export-field-block h4 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--el-text-color-regular);
+}
+
+.export-field-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.export-sku-scroll {
+  overflow-x: auto;
 }
 
 
