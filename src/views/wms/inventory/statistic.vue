@@ -802,6 +802,18 @@
       </template>
     </el-dialog>
 
+    <ItemExportOptionsDialog
+      v-model="itemExportDialogVisible"
+      :catalog-columns="itemExportCatalogColumns"
+      :extra-columns="itemExportExtraColumns"
+      :default-file-name="itemExportDefaultFileName"
+      :loading="exportLoading"
+      :is-en="isEn"
+      :tr="tr"
+      @confirm="confirmItemExport"
+      @abort="abortItemExport"
+    />
+
     <!-- 批量上架对话框 -->
     <PublishDialog ref="publishDialogRef" @success="getList" />
   </div>
@@ -838,6 +850,13 @@ import { suggestPurchasers } from '@/utils/itemPurchaser'
 import { itemDimensionFields } from '@/utils/itemDetailFields'
 import { formatTurnoverDays, turnoverExplanation } from '@/utils/inventoryTurnover'
 import PublishDialog from '@/views/wms/platform/listings/components/PublishDialog.vue'
+import ItemExportOptionsDialog from '@/views/wms/components/ItemExportOptionsDialog.vue'
+import {
+  ITEM_CATALOG_EXPORT_COLUMNS,
+  INVENTORY_EXTRA_EXPORT_COLUMNS,
+  visibleItemExportColumns,
+  isItemExportAborted
+} from '@/utils/itemExportColumns'
 const route = useRoute()
 
 const { proxy } = getCurrentInstance()
@@ -1959,29 +1978,63 @@ const getList = async () => {
   }
 }
 
-const handleExportExcel = async () => {
+const itemExportDialogVisible = ref(false)
+const itemExportCatalogColumns = computed(() =>
+  visibleItemExportColumns(ITEM_CATALOG_EXPORT_COLUMNS, showCost.value, showSelling.value)
+)
+const itemExportExtraColumns = computed(() =>
+  visibleItemExportColumns(INVENTORY_EXTRA_EXPORT_COLUMNS, showCost.value, showSelling.value)
+)
+const itemExportDefaultFileName = computed(() =>
+  isEn.value ? 'LuxeAFWMS-Inventory Statistics.xlsx' : 'LuxeAFWMS-库存统计.xlsx'
+)
+
+const handleExportExcel = () => {
+  itemExportDialogVisible.value = true
+}
+
+let itemExportAbortController = null
+
+const abortItemExport = () => {
+  itemExportAbortController?.abort()
+}
+
+const confirmItemExport = async ({ exportColumns, includeImages, fileName }) => {
+  itemExportAbortController?.abort()
+  itemExportAbortController = new AbortController()
+  const { signal } = itemExportAbortController
   try {
     exportLoading.value = true
     const exportLanguage = getExportLanguagePayload()
     const response = await submitInventoryBoardExportTask(
       {
         ...getCurrentQuery(),
-        ...exportLanguage
+        ...exportLanguage,
+        exportColumns,
+        includeImages
       },
       {
+        signal,
+        silentError: true,
         headers: {
           'Content-Language': exportLanguage.contentLanguage,
           'Accept-Language': isEn.value ? 'en-US,en;q=0.9' : 'zh-CN,zh;q=0.9'
         }
       }
     )
-    proxy.$modal.msgSuccess(tr('导出任务已提交，文件正在后台生成'))
+    if (signal.aborted) return
     await waitForInventoryExportTask(
       response.data,
-      isEn.value ? 'LuxeAFWMS-Inventory Statistics.xlsx' : 'LuxeAFWMS-库存统计.xlsx'
+      fileName || itemExportDefaultFileName.value,
+      signal
     )
     proxy.$modal.msgSuccess(tr('导出成功'))
+    itemExportDialogVisible.value = false
   } catch (e) {
+    if (isItemExportAborted(e) || signal.aborted) {
+      proxy.$modal.msgWarning(tr('已取消导出'))
+      return
+    }
     proxy.$modal.msgError(e?.message || tr('导出失败'))
   } finally {
     exportLoading.value = false
@@ -1994,15 +2047,29 @@ const EXPORT_TASK_STATUS_EXPIRED = 4
 const EXPORT_TASK_POLL_INTERVAL = 2000
 const EXPORT_TASK_MAX_WAIT = 30 * 60 * 1000
 
-const delay = milliseconds => new Promise(resolve => window.setTimeout(resolve, milliseconds))
+const delay = (milliseconds, signal) => new Promise((resolve, reject) => {
+  if (signal?.aborted) {
+    reject(Object.assign(new Error('canceled'), { name: 'AbortError', code: 'ERR_CANCELED' }))
+    return
+  }
+  const timer = window.setTimeout(resolve, milliseconds)
+  const onAbort = () => {
+    window.clearTimeout(timer)
+    reject(Object.assign(new Error('canceled'), { name: 'AbortError', code: 'ERR_CANCELED' }))
+  }
+  signal?.addEventListener('abort', onAbort, { once: true })
+})
 
-async function waitForInventoryExportTask(taskId, fallbackFileName) {
+async function waitForInventoryExportTask(taskId, fallbackFileName, signal) {
   const startedAt = Date.now()
   while (Date.now() - startedAt < EXPORT_TASK_MAX_WAIT) {
-    const response = await getInventoryExportTask(taskId, { silentError: true })
+    if (signal?.aborted) {
+      throw Object.assign(new Error('canceled'), { name: 'AbortError', code: 'ERR_CANCELED' })
+    }
+    const response = await getInventoryExportTask(taskId, { silentError: true, signal })
     const task = response.data || {}
     if (task.status === EXPORT_TASK_STATUS_SUCCESS) {
-      await downloadInventoryTaskFile(taskId, task.fileName || fallbackFileName)
+      await downloadInventoryTaskFile(taskId, task.fileName || fallbackFileName, signal)
       return
     }
     if (task.status === EXPORT_TASK_STATUS_FAILED) {
@@ -2011,13 +2078,13 @@ async function waitForInventoryExportTask(taskId, fallbackFileName) {
     if (task.status === EXPORT_TASK_STATUS_EXPIRED) {
       throw new Error(tr('导出文件已过期，请重新导出'))
     }
-    await delay(EXPORT_TASK_POLL_INTERVAL)
+    await delay(EXPORT_TASK_POLL_INTERVAL, signal)
   }
   throw new Error(tr('导出任务仍在后台生成，请稍后重试'))
 }
 
-async function downloadInventoryTaskFile(taskId, fileName) {
-  const blobData = await downloadInventoryExportTask(taskId, { silentError: true })
+async function downloadInventoryTaskFile(taskId, fileName, signal) {
+  const blobData = await downloadInventoryExportTask(taskId, { silentError: true, signal })
   if (!blobValidate(blobData)) {
     const responseText = await blobData.text()
     const responseBody = JSON.parse(responseText)

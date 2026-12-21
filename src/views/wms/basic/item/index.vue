@@ -326,6 +326,16 @@
       <img :src="qrcode"/>
       <canvas ref="barcode"></canvas>
     </div>
+    <ItemExportOptionsDialog
+      v-model="itemExportDialogVisible"
+      :catalog-columns="itemExportCatalogColumns"
+      :default-file-name="itemExportDefaultFileName"
+      :loading="itemExportLoading"
+      :is-en="isEn"
+      :tr="tr"
+      @confirm="confirmItemExport"
+      @abort="abortItemExport"
+    />
   </div>
 </template>
 
@@ -362,6 +372,8 @@ import { formatDateTimeForQuery } from '@/utils/laTime'
 import { toCatalogId, withCategoryPathLabels, isCatalogLeafId } from '@/utils/wmsUtil'
 import { blobValidate } from '@/utils/ruoyi'
 import { downloadXlsx, getExportLanguageHeaders, getExportLanguagePayload, prepareLanguageXlsx } from '@/utils/xlsxTranslate'
+import ItemExportOptionsDialog from '@/views/wms/components/ItemExportOptionsDialog.vue'
+import { ITEM_CATALOG_EXPORT_COLUMNS, visibleItemExportColumns, isItemExportAborted } from '@/utils/itemExportColumns'
 import { saveAs } from 'file-saver'
 import ItemCategoryPanel from './components/ItemCategoryPanel.vue'
 import ItemSearchPanel from './components/ItemSearchPanel.vue'
@@ -1893,7 +1905,26 @@ const handleDelete = async (row) => {
 }
 const treeRef = ref(null)
 /** 导出按钮操作 */
-const handleExport = async () => {
+const itemExportDialogVisible = ref(false)
+const itemExportLoading = ref(false)
+const itemExportCatalogColumns = computed(() =>
+  visibleItemExportColumns(ITEM_CATALOG_EXPORT_COLUMNS, showCostPrice.value, showSellingPrice.value)
+)
+const itemExportDefaultFileName = computed(() =>
+  isEn.value ? 'LuxeAFWMS-Item Management.xlsx' : 'LuxeAFWMS-商品管理.xlsx'
+)
+
+const handleExport = () => {
+  itemExportDialogVisible.value = true
+}
+
+let itemExportAbortController = null
+
+const abortItemExport = () => {
+  itemExportAbortController?.abort()
+}
+
+const confirmItemExport = async ({ exportColumns, includeImages, fileName }) => {
   const query = { ...queryParams.value }
   if (!showSellingPrice.value) {
     delete query.sellingPriceMin
@@ -1905,25 +1936,45 @@ const handleExport = async () => {
   }
   delete query.createTimeRange
   const exportLanguage = getExportLanguagePayload(isEn.value)
-  const blobData = await exportItemSku(
-    {
-      ...query,
-      ...exportLanguage
-    },
-    {
-      timeout: 0,
-      headers: getExportLanguageHeaders(isEn.value)
+  itemExportAbortController?.abort()
+  itemExportAbortController = new AbortController()
+  const { signal } = itemExportAbortController
+  try {
+    itemExportLoading.value = true
+    const blobData = await exportItemSku(
+      {
+        ...query,
+        ...exportLanguage,
+        exportColumns,
+        includeImages
+      },
+      {
+        timeout: 0,
+        signal,
+        silentError: true,
+        headers: getExportLanguageHeaders(isEn.value)
+      }
+    )
+    if (signal.aborted) return
+    const isBlob = blobValidate(blobData)
+    if (!isBlob) {
+      const resText = await blobData.text()
+      const rspObj = JSON.parse(resText)
+      proxy?.$modal.msgError(rspObj?.msg || tr('导出失败'))
+      return
     }
-  )
-  const isBlob = blobValidate(blobData)
-  if (!isBlob) {
-    const resText = await blobData.text()
-    const rspObj = JSON.parse(resText)
-    proxy?.$modal.msgError(rspObj?.msg || tr('导出失败'))
-    return
+    const excelData = await prepareLanguageXlsx(blobData, isEn.value)
+    downloadXlsx(excelData, fileName || itemExportDefaultFileName.value)
+    itemExportDialogVisible.value = false
+  } catch (e) {
+    if (isItemExportAborted(e) || signal.aborted) {
+      proxy?.$modal.msgWarning(tr('已取消导出'))
+      return
+    }
+    proxy?.$modal.msgError(e?.message || tr('导出失败'))
+  } finally {
+    itemExportLoading.value = false
   }
-  const excelData = await prepareLanguageXlsx(blobData, isEn.value)
-  downloadXlsx(excelData, isEn.value ? 'LuxeAFWMS-Item Management.xlsx' : 'LuxeAFWMS-商品管理.xlsx')
 }
 
 const IMPORT_STATUS_LABELS = {

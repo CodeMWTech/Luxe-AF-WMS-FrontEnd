@@ -166,6 +166,17 @@
       </el-row>
 
     </el-card>
+    <ItemExportOptionsDialog
+      v-model="itemExportDialogVisible"
+      :catalog-columns="itemExportCatalogColumns"
+      :extra-columns="itemExportExtraColumns"
+      :default-file-name="itemExportDefaultFileName"
+      :loading="exportLoading"
+      :is-en="isEn"
+      :tr="tr"
+      @confirm="confirmItemExport"
+      @abort="abortItemExport"
+    />
   </div>
 </template>
 
@@ -180,7 +191,14 @@ import useSettingsStore from '@/store/modules/settings'
 import { translateByMap } from '@/locales/runtime-map'
 import { formatDateTimeForQuery, formatLosAngelesTime } from '@/utils/laTime'
 import { blobValidate } from '@/utils/ruoyi'
-import { downloadXlsx, getExportLanguageHeaders, prepareLanguageXlsx } from '@/utils/xlsxTranslate'
+import { downloadXlsx, getExportLanguageHeaders, getExportLanguagePayload, prepareLanguageXlsx } from '@/utils/xlsxTranslate'
+import ItemExportOptionsDialog from '@/views/wms/components/ItemExportOptionsDialog.vue'
+import {
+  ITEM_CATALOG_EXPORT_COLUMNS,
+  HISTORY_EXTRA_EXPORT_COLUMNS,
+  visibleItemExportColumns,
+  isItemExportAborted
+} from '@/utils/itemExportColumns'
 
 const ORDER_TYPE_RECEIPT = 1
 const ORDER_TYPE_SHIPMENT = 2
@@ -271,15 +289,52 @@ function getList() {
   });
 }
 
-async function handleExportExcel() {
+const canViewCostPrice = computed(() => proxy?.$auth?.hasPermi('wms:itemCostPrice:view'))
+const canViewSellingPrice = computed(() => proxy?.$auth?.hasPermi('wms:itemSellingPrice:view'))
+const itemExportDialogVisible = ref(false)
+const itemExportCatalogColumns = computed(() =>
+  visibleItemExportColumns(ITEM_CATALOG_EXPORT_COLUMNS, canViewCostPrice.value, canViewSellingPrice.value)
+)
+const itemExportExtraColumns = computed(() => HISTORY_EXTRA_EXPORT_COLUMNS)
+const itemExportDefaultFileName = computed(() =>
+  isEn.value ? 'LuxeAFWMS-Inventory History.xlsx' : 'LuxeAFWMS-库存记录.xlsx'
+)
+
+function handleExportExcel() {
+  itemExportDialogVisible.value = true
+}
+
+let itemExportAbortController = null
+
+function abortItemExport() {
+  itemExportAbortController?.abort()
+}
+
+async function confirmItemExport({ exportColumns, includeImages, fileName }) {
+  itemExportAbortController?.abort()
+  itemExportAbortController = new AbortController()
+  const { signal } = itemExportAbortController
   try {
     exportLoading.value = true
     const query = buildRequestQuery()
     delete query.pageNum
     delete query.pageSize
-    const blobData = await exportInventoryHistory(query, {
-      headers: getExportLanguageHeaders(isEn.value)
-    })
+    const exportLanguage = getExportLanguagePayload(isEn.value)
+    const blobData = await exportInventoryHistory(
+      {
+        ...query,
+        ...exportLanguage,
+        exportColumns,
+        includeImages
+      },
+      {
+        timeout: 0,
+        signal,
+        silentError: true,
+        headers: getExportLanguageHeaders(isEn.value)
+      }
+    )
+    if (signal.aborted) return
     const isBlob = blobValidate(blobData)
     if (!isBlob) {
       const resText = await blobData.text()
@@ -287,9 +342,14 @@ async function handleExportExcel() {
       throw new Error(rspObj?.msg || tr('导出失败'))
     }
     const excelData = await prepareLanguageXlsx(blobData, isEn.value)
-    downloadXlsx(excelData, isEn.value ? 'LuxeAFWMS-Inventory History.xlsx' : 'LuxeAFWMS-库存记录.xlsx')
+    downloadXlsx(excelData, fileName || itemExportDefaultFileName.value)
     proxy.$modal.msgSuccess(tr('导出成功'))
+    itemExportDialogVisible.value = false
   } catch (e) {
+    if (isItemExportAborted(e) || signal.aborted) {
+      proxy.$modal.msgWarning(tr('已取消导出'))
+      return
+    }
     proxy.$modal.msgError(e?.message || tr('导出失败'))
   } finally {
     exportLoading.value = false
