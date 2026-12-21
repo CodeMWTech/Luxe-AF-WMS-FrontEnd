@@ -172,6 +172,19 @@ export default {
         ],
       },
       {
+        id: '2026-12-settled-export-preview',
+        month: '2026-12',
+        date: '2026年12月',
+        modules: ['vendor'],
+        title: '已结算导出预览与按单汇总',
+        items: [
+          '已结算「导出全部」先打开预览：点选结算单即可查看该单 SKU。',
+          '可按结算单、按 SKU，或两张工作表一起导出。',
+          'SKU 字段可勾选，明细表可左右滑动查看成本、数量和金额。',
+          '仅导出 SKU 时，Excel 按结算单分组，单与单之间隔开。',
+        ],
+      },
+      {
         id: '2026-12-manual-settlement-inventory',
         month: '2026-12',
         date: '2026年12月',
