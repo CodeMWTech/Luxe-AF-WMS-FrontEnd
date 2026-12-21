@@ -160,6 +160,18 @@ export default {
     },
     changelogReleases: [
       {
+        id: '2026-12-item-export-full-fields',
+        month: '2026-12',
+        date: 'December 2026',
+        modules: ['inventory', 'basic'],
+        title: 'Full item-profile columns on inventory and item export',
+        items: [
+          'Inventory statistics, unstocked items, inventory history, and item management let you pick columns before export.',
+          'Excel columns match the item-create form, with an optional original-image link export.',
+          'Headers follow the current Chinese or English UI language.',
+        ],
+      },
+      {
         id: '2026-12-settled-export-preview',
         month: '2026-12',
         date: 'December 2026',

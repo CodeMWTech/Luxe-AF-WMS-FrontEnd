@@ -83,6 +83,10 @@ export const WMS_EXPORT_HEADER_MAP = {
   '\u9ad8\uff08\u5398\u7c73\uff09': 'Bag Height (cm)',
   '\u5916\u89c2\u6750\u8d28': 'Exterior Material',
   '\u4ea7\u5730': 'Country of Origin',
+  '\u51fa\u5e93\u5e73\u53f0': 'Outbound Platform',
+  '\u662f\u5426\u5df2\u62a4\u7406': 'Cared',
+  '\u4e00\u7ea7\u4ed3\u5e93': 'Root Warehouse',
+  '\u623f\u95f4': 'Room',
   // Sheet names / common modules
   '\u672a\u5165\u5e93\u5546\u54c1': 'Unstocked Items',
   '\u672a\u5165\u5e93': 'Not Inbound',
