@@ -460,6 +460,17 @@
         />
       </el-row>
     </el-card>
+    <ItemExportOptionsDialog
+      v-model="itemExportDialogVisible"
+      :catalog-columns="itemExportCatalogColumns"
+      :extra-columns="itemExportExtraColumns"
+      :default-file-name="itemExportDefaultFileName"
+      :loading="exportLoading"
+      :is-en="isEn"
+      :tr="tr"
+      @confirm="confirmItemExport"
+      @abort="abortItemExport"
+    />
   </div>
 </template>
 
@@ -475,6 +486,13 @@ import { ITEM_DIMENSION_FIELDS, formatItemDimensionValue, itemDimensionLabel } f
 import { translateByMap } from '@/locales/runtime-map'
 import { blobValidate } from '@/utils/ruoyi'
 import { downloadXlsx, getExportLanguageHeaders, getExportLanguagePayload, prepareLanguageXlsx } from '@/utils/xlsxTranslate'
+import ItemExportOptionsDialog from '@/views/wms/components/ItemExportOptionsDialog.vue'
+import {
+  ITEM_CATALOG_EXPORT_COLUMNS,
+  UNSTOCKED_EXTRA_EXPORT_COLUMNS,
+  visibleItemExportColumns,
+  isItemExportAborted
+} from '@/utils/itemExportColumns'
 import { escapeHtml, formatMoney as catalogFormatMoney, openCatalogPdfExport } from '@/utils/catalogPdfExport'
 
 const SELECT_ALL_PAGE_SIZE = 100
@@ -838,19 +856,47 @@ function buildAmountRequestQuery() {
   return q
 }
 
-async function handleExportExcel() {
+const itemExportDialogVisible = ref(false)
+const itemExportCatalogColumns = computed(() =>
+  visibleItemExportColumns(ITEM_CATALOG_EXPORT_COLUMNS, canViewCostPrice.value, canViewSellingPrice.value)
+)
+const itemExportExtraColumns = computed(() => UNSTOCKED_EXTRA_EXPORT_COLUMNS)
+const itemExportDefaultFileName = computed(() =>
+  isEn.value ? 'LuxeAFWMS-Unstocked SKUs.xlsx' : 'LuxeAFWMS-未入库商品.xlsx'
+)
+
+function handleExportExcel() {
+  itemExportDialogVisible.value = true
+}
+
+let itemExportAbortController = null
+
+function abortItemExport() {
+  itemExportAbortController?.abort()
+}
+
+async function confirmItemExport({ exportColumns, includeImages, fileName }) {
+  itemExportAbortController?.abort()
+  itemExportAbortController = new AbortController()
+  const { signal } = itemExportAbortController
   try {
     exportLoading.value = true
     const exportLanguage = getExportLanguagePayload(isEn.value)
     const blobData = await exportUnstockedSkus(
       {
         ...buildAmountRequestQuery(),
-        ...exportLanguage
+        ...exportLanguage,
+        exportColumns,
+        includeImages
       },
       {
+        timeout: 0,
+        signal,
+        silentError: true,
         headers: getExportLanguageHeaders(isEn.value)
       }
     )
+    if (signal.aborted) return
     const isBlob = blobValidate(blobData)
     if (!isBlob) {
       const resText = await blobData.text()
@@ -859,9 +905,14 @@ async function handleExportExcel() {
       throw new Error(errMsg)
     }
     const excelData = await prepareLanguageXlsx(blobData, isEn.value)
-    downloadXlsx(excelData, isEn.value ? 'LuxeAFWMS-Unstocked SKUs.xlsx' : 'LuxeAFWMS-未入库商品.xlsx')
+    downloadXlsx(excelData, fileName || itemExportDefaultFileName.value)
     proxy.$modal.msgSuccess(tr('导出成功'))
+    itemExportDialogVisible.value = false
   } catch (e) {
+    if (isItemExportAborted(e) || signal.aborted) {
+      proxy.$modal.msgWarning(tr('已取消导出'))
+      return
+    }
     proxy.$modal.msgError(e?.message || tr('导出失败'))
   } finally {
     exportLoading.value = false

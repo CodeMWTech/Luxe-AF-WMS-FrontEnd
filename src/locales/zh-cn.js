@@ -160,6 +160,18 @@ export default {
     },
     changelogReleases: [
       {
+        id: '2026-12-item-export-full-fields',
+        month: '2026-12',
+        date: '2026年12月',
+        modules: ['inventory', 'basic'],
+        title: '库存与商品导出补全建档字段',
+        items: [
+          '库存统计、未入库、库存记录、商品管理导出前可勾选字段。',
+          '导出列对齐商品建档表单，并可选择是否附带商品原图链接。',
+          '中英文界面下表头随当前语言切换。',
+        ],
+      },
+      {
         id: '2026-12-settled-export-preview',
         month: '2026-12',
         date: '2026年12月',

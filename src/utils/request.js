@@ -141,6 +141,9 @@ service.interceptors.response.use(res => {
   error => {
     ('err' + error)
     let { message } = error;
+    if (error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError' || message === 'canceled') {
+      return Promise.reject(error)
+    }
     if (message == "Network Error") {
       message = "后端接口连接异常";
     } else if (message.includes("timeout")) {

@@ -2004,6 +2004,24 @@ Object.assign(zhToEnMap, {
   请选择一个或多个分类: 'Select one or more categories',
 })
 
+Object.assign(zhToEnMap, {
+  选择导出字段: 'Choose export columns',
+  建档信息: 'Item profile',
+  本页字段: 'Page fields',
+  全选: 'Select all',
+  '默认勾选商品建档时填写的全部字段。含图片会附加原图链接，导出更慢。':
+    'All item-profile fields are selected by default. Including images adds original-image links and takes longer.',
+  '快速导出（不含图片）': 'Fast export (no images)',
+  导出含图片: 'Export with images',
+  文件名: 'File name',
+  '可不填，将使用默认文件名': 'Optional. The default file name will be used if empty',
+  '正在导出 Excel，请稍候，不要关闭窗口': 'Exporting Excel. Please wait and keep this window open',
+  '正在导出含图片的 Excel，请稍候，不要关闭窗口': 'Exporting Excel with images. Please wait and keep this window open',
+  已用时: 'Elapsed',
+  取消导出: 'Cancel export',
+  已取消导出: 'Export cancelled'
+})
+
 Object.assign(zhToEnMap, livePayrollMessages)
 
 const replacerKeys = Object.keys(zhToEnMap).sort((a, b) => b.length - a.length)
