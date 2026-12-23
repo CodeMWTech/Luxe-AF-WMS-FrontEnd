@@ -147,6 +147,7 @@ export const WMS_EXPORT_HEADER_MAP = {
   '\u9996\u6b21\u5165\u5e93\u65f6\u95f4': 'First Inbound Time',
   '\u5f53\u524d\u5e93\u5b58\u6570\u91cf': 'Current Stock Qty',
   '\u5df2\u552e\u6570\u91cf': 'Sold Qty',
+  '\u6700\u540e\u552e\u5356\u65f6\u95f4': 'Last Sold At',
   '\u9000\u8d27\u6570\u91cf': 'Returned Qty',
   '\u7ed3\u7b97\u5355\u4ef7($USD)': 'Unit Cost ($USD)',
   '\u7d2f\u8ba1\u5df2\u7ed3\u7b97\u91d1\u989d($USD)': 'Settled Amount ($USD)',

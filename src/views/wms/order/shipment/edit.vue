@@ -30,12 +30,11 @@
                     v-for="item in translatedBackendShipmentTypeOptions"
                     :key="item.value"
                     :label="item.value"
-                  >{{ item.label }}
-                  </el-radio-button>
+                  >{{ item.label }}<OptTypeGuideIcon kind="shipment" :type-value="item.value" /></el-radio-button>
                   <el-radio-button
                     v-if="!hasBackendSampleShipmentType"
                     :label="SAMPLE_SHIPMENT_OPT_TYPE"
-                  >{{ tr(SAMPLE_SHIPMENT_TYPE_OPTION.label) }}</el-radio-button>
+                  >{{ tr(SAMPLE_SHIPMENT_TYPE_OPTION.label) }}<OptTypeGuideIcon kind="shipment" :type-value="SAMPLE_SHIPMENT_OPT_TYPE" /></el-radio-button>
                 </el-radio-group>
               </el-form-item>
             </el-col>
@@ -188,6 +187,7 @@
         </div>
       </div>
     </div>
+    <OptTypeGuideDialog />
   </div>
 </template>
 
@@ -204,6 +204,8 @@ import InventorySelect from "@/views/components/InventorySelect.vue";
 import {getWarehouseAndSkuKey} from "@/utils/wmsUtil"
 import useSettingsStore from '@/store/modules/settings'
 import { translateByMap } from '@/locales/runtime-map'
+import OptTypeGuideIcon from '@/views/wms/order/components/OptTypeGuideIcon.vue'
+import OptTypeGuideDialog from '@/views/wms/order/components/OptTypeGuideDialog.vue'
 import { useOrderEditLeaveGuard } from '@/views/wms/order/composables/useOrderEditLeaveGuard'
 
 const {proxy} = getCurrentInstance();

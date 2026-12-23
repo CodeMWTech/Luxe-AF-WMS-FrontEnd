@@ -335,7 +335,7 @@
         <el-table-column :label="tr('商品名称')" prop="itemName" min-width="160" align="center" show-overflow-tooltip>
           <template #default="{ row }">{{ cellText(row.itemName) }}</template>
         </el-table-column>
-        <el-table-column :label="tr('商品图片')" width="110" align="center">
+        <el-table-column v-if="showField('image')" :label="tr('商品图片')" width="110" align="center">
           <template #default="{ row }">
             <el-image
               v-if="row.thumbUrl"
@@ -355,23 +355,23 @@
         <el-table-column :label="tr('SKU编号')" prop="skuCode" min-width="140" align="center" show-overflow-tooltip>
           <template #default="{ row }">{{ cellText(row.skuCode) }}</template>
         </el-table-column>
-        <el-table-column :label="tr('分类')" prop="categoryName" min-width="120" align="center" show-overflow-tooltip>
+        <el-table-column v-if="showField('category')" :label="tr('分类')" prop="categoryName" min-width="120" align="center" show-overflow-tooltip>
           <template #default="{ row }">{{ cellText(row.categoryName) }}</template>
         </el-table-column>
-        <el-table-column :label="tr('品牌')" min-width="100" align="center" show-overflow-tooltip>
+        <el-table-column v-if="showField('brand')" :label="tr('品牌')" min-width="100" align="center" show-overflow-tooltip>
           <template #default="{ row }">{{ cellText(row.brandName) }}</template>
         </el-table-column>
-        <el-table-column :label="tr('成色')" prop="itemCondition" width="88" align="center">
+        <el-table-column v-if="showField('condition')" :label="tr('成色')" prop="itemCondition" width="88" align="center">
           <template #default="{ row }">
             <el-tag v-if="row.itemCondition" type="info" size="small">{{ row.itemCondition }}</el-tag>
             <span v-else>--</span>
           </template>
         </el-table-column>
-        <el-table-column :label="tr('年份')" prop="year" width="80" align="center" sortable="custom">
+        <el-table-column v-if="showField('year')" :label="tr('年份')" prop="year" width="80" align="center" sortable="custom">
           <template #default="{ row }">{{ cellNumberOrDash(row.year, 0) }}</template>
         </el-table-column>
         <el-table-column
-          v-if="canViewCostPrice"
+          v-if="canViewCostPrice && showField('cost')"
           :label="tr('成本价')"
           prop="costPrice"
           width="110"
@@ -384,7 +384,7 @@
           </template>
         </el-table-column>
         <el-table-column
-          v-if="canViewSellingPrice"
+          v-if="canViewSellingPrice && showField('selling')"
           :label="tr('销售价')"
           prop="sellingPrice"
           width="110"
@@ -396,35 +396,40 @@
             <span v-else>--</span>
           </template>
         </el-table-column>
-        <el-table-column :label="tr('包型')" prop="modelName" min-width="120" align="center" show-overflow-tooltip>
+        <el-table-column v-if="showField('model')" :label="tr('包型')" prop="modelName" min-width="120" align="center" show-overflow-tooltip>
           <template #default="{ row }">{{ cellText(row.modelName) }}</template>
         </el-table-column>
-        <el-table-column v-for="field in ITEM_DIMENSION_FIELDS" :key="field.key" :prop="field.key"
-                         :label="itemDimensionLabel(field, isEn)" min-width="115" align="center" show-overflow-tooltip>
-          <template #default="{ row }">{{ formatItemDimensionValue(field.key, row[field.key], isEn) }}</template>
-        </el-table-column>
-        <el-table-column :label="tr('材质')" prop="material" min-width="100" align="center" show-overflow-tooltip>
+        <template v-if="showField('dimensions')">
+          <el-table-column v-for="field in ITEM_DIMENSION_FIELDS" :key="field.key" :prop="field.key"
+                           :label="itemDimensionLabel(field, isEn)" min-width="115" align="center" show-overflow-tooltip>
+            <template #default="{ row }">{{ formatItemDimensionValue(field.key, row[field.key], isEn) }}</template>
+          </el-table-column>
+        </template>
+        <el-table-column v-if="showField('material')" :label="tr('材质')" prop="material" min-width="100" align="center" show-overflow-tooltip>
           <template #default="{ row }">{{ cellText(row.material) }}</template>
         </el-table-column>
-        <el-table-column :label="tr('缺陷')" prop="defect" min-width="100" align="center" show-overflow-tooltip>
+        <el-table-column v-if="showField('defect')" :label="tr('缺陷')" prop="defect" min-width="100" align="center" show-overflow-tooltip>
           <template #default="{ row }">{{ cellText(row.defect) }}</template>
         </el-table-column>
-        <el-table-column :label="tr('配件')" prop="accessories" min-width="100" align="center" show-overflow-tooltip>
+        <el-table-column v-if="showField('accessories')" :label="tr('配件')" prop="accessories" min-width="100" align="center" show-overflow-tooltip>
           <template #default="{ row }">{{ cellText(row.accessories) }}</template>
         </el-table-column>
-        <el-table-column :label="tr('护理')" prop="cared" width="88" align="center">
+        <el-table-column v-if="showField('cared')" :label="tr('护理')" prop="cared" width="88" align="center">
           <template #default="{ row }">{{ formatCared(row.cared) }}</template>
         </el-table-column>
-        <el-table-column :label="tr('鉴定机构')" prop="authAgency" min-width="120" align="center" show-overflow-tooltip>
+        <el-table-column v-if="showField('authAgency')" :label="tr('鉴定机构')" prop="authAgency" min-width="120" align="center" show-overflow-tooltip>
           <template #default="{ row }">{{ cellText(row.authAgency) }}</template>
         </el-table-column>
-        <el-table-column :label="tr('采购人')" prop="consignInfo" min-width="120" align="center" show-overflow-tooltip>
+        <el-table-column v-if="showField('purchaser')" :label="tr('采购人')" prop="consignInfo" min-width="120" align="center" show-overflow-tooltip>
           <template #default="{ row }">{{ cellText(row.consignInfo) }}</template>
         </el-table-column>
-        <el-table-column :label="tr('默认数量')" prop="defaultQty" width="100" align="center">
+        <el-table-column v-if="showField('supplier')" :label="tr('供应商')" prop="supplierName" min-width="140" align="center" show-overflow-tooltip>
+          <template #default="{ row }">{{ formatSupplierName(row) }}</template>
+        </el-table-column>
+        <el-table-column v-if="showField('quantity')" :label="tr('默认数量')" prop="defaultQty" width="100" align="center">
           <template #default="{ row }">{{ cellNumberOrDash(row.defaultQty, 0) }}</template>
         </el-table-column>
-        <el-table-column :label="tr('备注')" prop="remark" min-width="120" align="center" show-overflow-tooltip>
+        <el-table-column v-if="showField('remark')" :label="tr('备注')" prop="remark" min-width="120" align="center" show-overflow-tooltip>
           <template #default="{ row }">{{ cellText(row.remark) }}</template>
         </el-table-column>
         <el-table-column :label="tr('创建人')" prop="createBy" width="100" align="center" show-overflow-tooltip>
@@ -494,6 +499,7 @@ import {
   isItemExportAborted
 } from '@/utils/itemExportColumns'
 import { escapeHtml, formatMoney as catalogFormatMoney, openCatalogPdfExport } from '@/utils/catalogPdfExport'
+import { useInventoryView } from '@/utils/inventoryView'
 
 const SELECT_ALL_PAGE_SIZE = 100
 
@@ -510,6 +516,8 @@ const formLabelWidth = computed(() => (isEn.value ? '128px' : '96px'))
 
 const canViewCostPrice = computed(() => proxy?.$auth?.hasPermi('wms:itemCostPrice:view'))
 const canViewSellingPrice = computed(() => proxy?.$auth?.hasPermi('wms:itemSellingPrice:view'))
+const inventoryView = useInventoryView()
+const showField = (key) => inventoryView.shows(key)
 
 const itemCategoryTreeSelectList = computed(() => wmsStore.itemCategoryTreeList)
 
@@ -701,6 +709,7 @@ function buildUnstockedPdfColumns() {
     { key: 'cared', label: tr('护理'), render: row => escapeHtml(formatPdfCared(row.cared)) },
     { key: 'authAgency', label: tr('鉴定机构'), render: row => escapeHtml(row.authAgency || '--') },
     { key: 'consignInfo', label: tr('采购人'), render: row => escapeHtml(row.consignInfo || '--') },
+    ...(showField('supplier') ? [{ key: 'supplierName', label: tr('供应商'), render: row => escapeHtml(formatSupplierName(row)) }] : []),
     { key: 'defaultQty', label: tr('默认数量'), className: 'number-cell', render: row => row.defaultQty != null ? escapeHtml(row.defaultQty) : '--' },
     { key: 'remark', label: tr('备注'), render: row => escapeHtml(row.remark || '--') },
     { key: 'createBy', label: tr('创建人'), render: row => escapeHtml(row.createBy || '--') },
@@ -858,9 +867,11 @@ function buildAmountRequestQuery() {
 
 const itemExportDialogVisible = ref(false)
 const itemExportCatalogColumns = computed(() =>
-  visibleItemExportColumns(ITEM_CATALOG_EXPORT_COLUMNS, canViewCostPrice.value, canViewSellingPrice.value)
+  visibleItemExportColumns(ITEM_CATALOG_EXPORT_COLUMNS, canViewCostPrice.value, canViewSellingPrice.value, showField)
 )
-const itemExportExtraColumns = computed(() => UNSTOCKED_EXTRA_EXPORT_COLUMNS)
+const itemExportExtraColumns = computed(() =>
+  visibleItemExportColumns(UNSTOCKED_EXTRA_EXPORT_COLUMNS, canViewCostPrice.value, canViewSellingPrice.value, showField)
+)
 const itemExportDefaultFileName = computed(() =>
   isEn.value ? 'LuxeAFWMS-Unstocked SKUs.xlsx' : 'LuxeAFWMS-未入库商品.xlsx'
 )
@@ -887,7 +898,7 @@ async function confirmItemExport({ exportColumns, includeImages, fileName }) {
         ...buildAmountRequestQuery(),
         ...exportLanguage,
         exportColumns,
-        includeImages
+        includeImages: includeImages && showField('image')
       },
       {
         timeout: 0,
@@ -917,6 +928,10 @@ async function confirmItemExport({ exportColumns, includeImages, fileName }) {
   } finally {
     exportLoading.value = false
   }
+}
+
+function formatSupplierName(row) {
+  return row?.supplierName || tr('Luxeaf 自有')
 }
 
 const totalAmountDisplay = computed(() => {
@@ -1046,7 +1061,8 @@ function initLookupOptions() {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  await inventoryView.load()
   initLookupOptions()
   getList()
   getTotalAmount(false)

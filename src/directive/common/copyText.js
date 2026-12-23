@@ -37,6 +37,7 @@ export default {
 }
 
 function copyTextToClipboard(input, { target = document.body } = {}) {
+  input = input == null ? '' : String(input).trim();
   const element = document.createElement('textarea');
   const previouslyFocusedElement = document.activeElement;
 
