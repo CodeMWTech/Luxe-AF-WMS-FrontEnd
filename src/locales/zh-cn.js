@@ -17,6 +17,8 @@ export default {
     rememberMe: '记住密码',
     login: '登 录',
     loggingIn: '登 录 中...',
+    skipAnimation: '跳过动画',
+    replayAnimation: '重播动画',
     consentSummary: '登录即同意接收 Luxe AF 排班短信，并遵守',
     termsLink: '用户协议',
     consentAnd: '与',
@@ -160,15 +162,17 @@ export default {
       crm: '客户',
       basic: '商品资料',
       system: '人事系统',
+      login: '登录页',
     },
     changelogReleases: [
       {
         id: '2026-12-wms-followups',
         month: '2026-12',
         date: '2026年12月',
-        modules: ['vendor', 'inventory'],
-        title: '已采购增加售卖时间筛选，未入库补供应商与导出',
+        modules: ['vendor', 'inventory', 'login'],
+        title: '已采购筛选、未入库导出与圣诞登录页',
         items: [
+          '登录页换成云端圣诞夜：快结束时登录卡淡入，之后视频循环播放，卡片保持显示。',
           '已采购增加售卖时间筛选：该时间段内有过已完成销售出库的 SKU 才会出现，导出全部也会带上这个条件，列表和 Excel 增加最后售卖时间。',
           '入库和出库类型旁可点开说明，写清库存变化和对供应商结算的影响。',
           '首页版本更新日志支持点击放大阅读，并可用放大、缩小调整字号。',
