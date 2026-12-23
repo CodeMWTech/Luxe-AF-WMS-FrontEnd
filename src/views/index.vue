@@ -390,7 +390,7 @@ const { t, tm, locale } = useI18n()
 const permissionStore = usePermissionStore()
 const settingsStore = useSettingsStore()
 
-const CHANGELOG_MODULE_ORDER = ['vendor', 'inventory', 'order', 'live', 'platform', 'crm', 'basic', 'system']
+const CHANGELOG_MODULE_ORDER = ['vendor', 'inventory', 'order', 'live', 'platform', 'crm', 'basic', 'system', 'login']
 
 const appVersion = packageInfo.version
 const overviewPageRef = ref(null)
@@ -2888,6 +2888,7 @@ function navigateTo(path) {
 .changelog-chip.is-crm { background: #fff7e8; color: #d97706; }
 .changelog-chip.is-basic { background: #fff7e8; color: #9a640f; }
 .changelog-chip.is-system { background: #f1f5f9; color: #64748b; }
+.changelog-chip.is-login { background: #fdf2f8; color: #9f1239; }
 
 .changelog-item h3 {
   margin: 0;

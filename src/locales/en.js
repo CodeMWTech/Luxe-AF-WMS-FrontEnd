@@ -17,6 +17,8 @@ export default {
     rememberMe: 'Remember me',
     login: 'Log in',
     loggingIn: 'Logging in...',
+    skipAnimation: 'Skip animation',
+    replayAnimation: 'Replay animation',
     consentSummary: 'By logging in, you agree to receive work-schedule SMS from Luxe AF. See ',
     termsLink: 'Terms of Service',
     consentAnd: ' and ',
@@ -160,15 +162,17 @@ export default {
       crm: 'Customers',
       basic: 'Product data',
       system: 'HR / system',
+      login: 'Login',
     },
     changelogReleases: [
       {
         id: '2026-12-wms-followups',
         month: '2026-12',
         date: 'December 2026',
-        modules: ['vendor', 'inventory'],
-        title: 'Purchased items add sold-time filter; unstocked adds supplier and export',
+        modules: ['vendor', 'inventory', 'login'],
+        title: 'Purchased filters, unstocked export, and Christmas login',
         items: [
+          'Login uses the Christmas-night video: the card fades in near the end, then the video loops with the card still visible.',
           'Purchased items add a sold-time filter: only SKUs with a completed sales outbound in that range appear, Export all uses the same filter, and the list and Excel include last sold time.',
           'Inbound and outbound types have a clickable guide for stock and supplier settlement.',
           'Homepage release notes can be opened larger, with zoom in and zoom out.',
