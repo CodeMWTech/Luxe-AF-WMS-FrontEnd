@@ -28,8 +28,7 @@
                     v-for="item in wms_receipt_type"
                     :key="item.value"
                     :label="item.value"
-                    >{{ item.label }}</el-radio-button
-                  >
+                  >{{ tr(item.label) }}<OptTypeGuideIcon kind="receipt" :type-value="item.value" /></el-radio-button>
                 </el-radio-group>
               </el-form-item>
             </el-col>
@@ -177,6 +176,7 @@
         </div>
       </div>
     </div>
+    <OptTypeGuideDialog />
   </div>
 </template>
 
@@ -195,6 +195,8 @@ import { historicalLocations } from '@/api/wms/warehouse'
 import useSettingsStore from '@/store/modules/settings'
 import { translateByMap } from '@/locales/runtime-map'
 import { useOrderEditLeaveGuard } from '@/views/wms/order/composables/useOrderEditLeaveGuard'
+import OptTypeGuideIcon from '@/views/wms/order/components/OptTypeGuideIcon.vue'
+import OptTypeGuideDialog from '@/views/wms/order/components/OptTypeGuideDialog.vue'
 
 const {proxy} = getCurrentInstance();
 const route = useRoute();

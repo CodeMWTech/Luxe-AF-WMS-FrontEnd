@@ -373,7 +373,11 @@ import { toCatalogId, withCategoryPathLabels, isCatalogLeafId } from '@/utils/wm
 import { blobValidate } from '@/utils/ruoyi'
 import { downloadXlsx, getExportLanguageHeaders, getExportLanguagePayload, prepareLanguageXlsx } from '@/utils/xlsxTranslate'
 import ItemExportOptionsDialog from '@/views/wms/components/ItemExportOptionsDialog.vue'
-import { ITEM_CATALOG_EXPORT_COLUMNS, visibleItemExportColumns, isItemExportAborted } from '@/utils/itemExportColumns'
+import {
+  ITEM_CATALOG_EXPORT_COLUMNS,
+  visibleItemExportColumns,
+  isItemExportAborted
+} from '@/utils/itemExportColumns'
 import { saveAs } from 'file-saver'
 import ItemCategoryPanel from './components/ItemCategoryPanel.vue'
 import ItemSearchPanel from './components/ItemSearchPanel.vue'
@@ -1548,6 +1552,7 @@ const reset = () => {
 
 /** 表单重置 */
 const handleQuery = () => {
+  queryParams.value.skuCode = String(queryParams.value.skuCode ?? '').trim() || undefined
   queryParams.value.pageNum = 1;
   getList();
 }
@@ -1904,11 +1909,10 @@ const handleDelete = async (row) => {
   await getList();
 }
 const treeRef = ref(null)
-/** 导出按钮操作 */
 const itemExportDialogVisible = ref(false)
 const itemExportLoading = ref(false)
 const itemExportCatalogColumns = computed(() =>
-  visibleItemExportColumns(ITEM_CATALOG_EXPORT_COLUMNS, showCostPrice.value, showSellingPrice.value)
+  visibleItemExportColumns(ITEM_CATALOG_EXPORT_COLUMNS, showCostPrice.value, showSellingPrice.value, fieldVisible)
 )
 const itemExportDefaultFileName = computed(() =>
   isEn.value ? 'LuxeAFWMS-Item Management.xlsx' : 'LuxeAFWMS-商品管理.xlsx'
@@ -1946,7 +1950,7 @@ const confirmItemExport = async ({ exportColumns, includeImages, fileName }) => 
         ...query,
         ...exportLanguage,
         exportColumns,
-        includeImages
+        includeImages: includeImages && fieldVisible('image')
       },
       {
         timeout: 0,

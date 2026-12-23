@@ -192,6 +192,7 @@ import { translateByMap } from '@/locales/runtime-map'
 import { formatDateTimeForQuery, formatLosAngelesTime } from '@/utils/laTime'
 import { blobValidate } from '@/utils/ruoyi'
 import { downloadXlsx, getExportLanguageHeaders, getExportLanguagePayload, prepareLanguageXlsx } from '@/utils/xlsxTranslate'
+import { useInventoryView } from '@/utils/inventoryView'
 import ItemExportOptionsDialog from '@/views/wms/components/ItemExportOptionsDialog.vue'
 import {
   ITEM_CATALOG_EXPORT_COLUMNS,
@@ -217,6 +218,10 @@ const {proxy} = getCurrentInstance();
 const router = useRouter()
 const {wms_inventory_history_type} = proxy.useDict('wms_inventory_history_type');
 const settingsStore = useSettingsStore()
+const inventoryView = useInventoryView()
+const showField = (key) => inventoryView.shows(key)
+const canViewCostPrice = computed(() => proxy?.$auth?.hasPermi('wms:itemCostPrice:view'))
+const canViewSellingPrice = computed(() => proxy?.$auth?.hasPermi('wms:itemSellingPrice:view'))
 
 const inventoryHistoryList = ref([]);
 const loading = ref(true);
@@ -289,13 +294,13 @@ function getList() {
   });
 }
 
-const canViewCostPrice = computed(() => proxy?.$auth?.hasPermi('wms:itemCostPrice:view'))
-const canViewSellingPrice = computed(() => proxy?.$auth?.hasPermi('wms:itemSellingPrice:view'))
 const itemExportDialogVisible = ref(false)
 const itemExportCatalogColumns = computed(() =>
-  visibleItemExportColumns(ITEM_CATALOG_EXPORT_COLUMNS, canViewCostPrice.value, canViewSellingPrice.value)
+  visibleItemExportColumns(ITEM_CATALOG_EXPORT_COLUMNS, canViewCostPrice.value, canViewSellingPrice.value, showField)
 )
-const itemExportExtraColumns = computed(() => HISTORY_EXTRA_EXPORT_COLUMNS)
+const itemExportExtraColumns = computed(() =>
+  visibleItemExportColumns(HISTORY_EXTRA_EXPORT_COLUMNS, canViewCostPrice.value, canViewSellingPrice.value, showField)
+)
 const itemExportDefaultFileName = computed(() =>
   isEn.value ? 'LuxeAFWMS-Inventory History.xlsx' : 'LuxeAFWMS-库存记录.xlsx'
 )
@@ -319,21 +324,17 @@ async function confirmItemExport({ exportColumns, includeImages, fileName }) {
     const query = buildRequestQuery()
     delete query.pageNum
     delete query.pageSize
-    const exportLanguage = getExportLanguagePayload(isEn.value)
-    const blobData = await exportInventoryHistory(
-      {
-        ...query,
-        ...exportLanguage,
-        exportColumns,
-        includeImages
-      },
-      {
-        timeout: 0,
-        signal,
-        silentError: true,
-        headers: getExportLanguageHeaders(isEn.value)
-      }
-    )
+    const blobData = await exportInventoryHistory({
+      ...query,
+      ...getExportLanguagePayload(isEn.value),
+      exportColumns,
+      includeImages: includeImages && showField('image')
+    }, {
+      timeout: 0,
+      signal,
+      silentError: true,
+      headers: getExportLanguageHeaders(isEn.value)
+    })
     if (signal.aborted) return
     const isBlob = blobValidate(blobData)
     if (!isBlob) {
@@ -422,7 +423,8 @@ function openOrderNoLink(row) {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  await inventoryView.load()
   useWmsStore().getWarehouseList()
   getList()
 })

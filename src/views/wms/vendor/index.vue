@@ -16,71 +16,87 @@
       label-width="92px"
       class="query-form"
     >
-      <el-form-item :label="text('商品名称', 'Item')" prop="itemName">
-        <el-input v-model="queryParams.itemName" :placeholder="text('请输入商品名称', 'Enter item name')" clearable @keyup.enter="handleQuery" />
-      </el-form-item>
-      <el-form-item label="SKU" prop="skuCode">
-        <el-input v-model="queryParams.skuCode" placeholder="SKU" clearable @keyup.enter="handleQuery" />
-      </el-form-item>
-      <el-form-item v-if="identityResolved && !isSupplierUser" :label="text('供货商', 'Supplier')" prop="supplierId">
-        <el-select v-model="queryParams.supplierId" :placeholder="text('全部供货商', 'All suppliers')" clearable filterable>
-          <el-option v-for="supplier in supplierOptions" :key="supplier.id" :label="supplierDisplayName(supplier)" :title="supplier.supplierName" :value="supplier.id" />
-        </el-select>
-      </el-form-item>
-      <el-form-item :label="text('统计状态', 'Status')" prop="quantityStatus">
-        <el-select
-          v-model="queryParams.quantityStatus"
-          :placeholder="text('全部状态', 'All statuses')"
-          clearable
-          class="status-filter"
-          popper-class="status-filter-popper"
-        >
-          <el-option v-for="option in statusOptions" :key="option.value" :label="option.label" :value="option.value">
-            <span>{{ option.label }}</span>
-            <el-tooltip :content="option.tip" placement="right" :show-after="200">
-              <el-icon class="status-option__info" @click.stop><InfoFilled /></el-icon>
-            </el-tooltip>
-          </el-option>
-        </el-select>
-      </el-form-item>
-      <el-form-item :label="text('商品上架时间', 'Item listed at')" label-width="118px" class="listed-time-filter">
-        <el-date-picker
-          class="listed-time-picker"
-          v-model="createdTimeRange"
-          type="datetimerange"
-          value-format="YYYY-MM-DD HH:mm:ss"
-          :range-separator="text('至', 'to')"
-          :start-placeholder="text('开始时间', 'Start time')"
-          :end-placeholder="text('结束时间', 'End time')"
-          clearable
-        />
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" icon="Search" @click="handleQuery">{{ text('查询', 'Search') }}</el-button>
-        <el-button icon="Refresh" @click="resetQuery">{{ text('重置', 'Reset') }}</el-button>
-        <el-button
-          type="info"
-          icon="Download"
-          :loading="exportLoading"
-          :disabled="loading || total === 0"
-          @click="handleExport"
-          v-hasPermi="['wms:vendor:list']"
-        >{{ text('\u5bfc\u51fa\u5168\u90e8', 'Export all') }}</el-button>
-        <el-button
-          v-if="canPreviewSettlement"
-          type="success"
-          icon="Money"
-          :loading="previewLoading && settlementEntryMode === 'smart'"
-          @click="openSettlementPreview"
-        >{{ text('智能结算', 'Smart settlement') }}</el-button>
-        <el-button
-          v-if="canPreviewSettlement"
-          type="warning"
-          icon="Plus"
-          :loading="previewLoading && settlementEntryMode === 'manual'"
-          @click="openManualSettlement"
-        >{{ text('手动结算', 'Manual settlement') }}</el-button>
-      </el-form-item>
+      <div class="query-form__row">
+        <el-form-item :label="text('商品名称', 'Item')" prop="itemName">
+          <el-input v-model="queryParams.itemName" :placeholder="text('请输入商品名称', 'Enter item name')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item label="SKU" prop="skuCode">
+          <el-input v-model="queryParams.skuCode" placeholder="SKU" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item v-if="identityResolved && !isSupplierUser" :label="text('供货商', 'Supplier')" prop="supplierId">
+          <el-select v-model="queryParams.supplierId" :placeholder="text('全部供货商', 'All suppliers')" clearable filterable>
+            <el-option v-for="supplier in supplierOptions" :key="supplier.id" :label="supplierDisplayName(supplier)" :title="supplier.supplierName" :value="supplier.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="text('统计状态', 'Status')" prop="quantityStatus">
+          <el-select
+            v-model="queryParams.quantityStatus"
+            :placeholder="text('全部状态', 'All statuses')"
+            clearable
+            class="status-filter"
+            popper-class="status-filter-popper"
+          >
+            <el-option v-for="option in statusOptions" :key="option.value" :label="option.label" :value="option.value">
+              <span>{{ option.label }}</span>
+              <el-tooltip :content="option.tip" placement="right" :show-after="200">
+                <el-icon class="status-option__info" @click.stop><InfoFilled /></el-icon>
+              </el-tooltip>
+            </el-option>
+          </el-select>
+        </el-form-item>
+      </div>
+      <div class="query-form__row">
+        <el-form-item :label="text('商品上架时间', 'Item listed at')" label-width="118px" class="listed-time-filter">
+          <el-date-picker
+            class="listed-time-picker"
+            v-model="createdTimeRange"
+            type="datetimerange"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            :range-separator="text('至', 'to')"
+            :start-placeholder="text('开始时间', 'Start time')"
+            :end-placeholder="text('结束时间', 'End time')"
+            clearable
+          />
+        </el-form-item>
+        <el-form-item :label="text('售卖时间', 'Sold at')" class="listed-time-filter">
+          <el-date-picker
+            class="listed-time-picker"
+            v-model="soldTimeRange"
+            type="datetimerange"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            :range-separator="text('至', 'to')"
+            :start-placeholder="text('开始时间', 'Start time')"
+            :end-placeholder="text('结束时间', 'End time')"
+            clearable
+          />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" icon="Search" @click="handleQuery">{{ text('查询', 'Search') }}</el-button>
+          <el-button icon="Refresh" @click="resetQuery">{{ text('重置', 'Reset') }}</el-button>
+          <el-button
+            type="info"
+            icon="Download"
+            :loading="exportLoading"
+            :disabled="loading || total === 0"
+            @click="handleExport"
+            v-hasPermi="['wms:vendor:list']"
+          >{{ text('\u5bfc\u51fa\u5168\u90e8', 'Export all') }}</el-button>
+          <el-button
+            v-if="canPreviewSettlement"
+            type="success"
+            icon="Money"
+            :loading="previewLoading && settlementEntryMode === 'smart'"
+            @click="openSettlementPreview"
+          >{{ text('智能结算', 'Smart settlement') }}</el-button>
+          <el-button
+            v-if="canPreviewSettlement"
+            type="warning"
+            icon="Plus"
+            :loading="previewLoading && settlementEntryMode === 'manual'"
+            @click="openManualSettlement"
+          >{{ text('手动结算', 'Manual settlement') }}</el-button>
+        </el-form-item>
+      </div>
     </el-form>
 
     <div
@@ -300,6 +316,9 @@
         <template #default="{ row }">
           <span>{{ quantity(row.soldQuantity) }}</span>
         </template>
+      </el-table-column>
+      <el-table-column :label="text('最后售卖时间', 'Last sold at')" align="center" min-width="170">
+        <template #default="{ row }">{{ displayTime(row.lastSoldTime) }}</template>
       </el-table-column>
       <el-table-column :label="text('退货', 'Returned')" align="right" min-width="90">
         <template #default="{ row }">
@@ -784,6 +803,7 @@ const identityResolved = ref(false)
 const isSupplierUser = ref(false)
 const currentSupplierId = ref(null)
 const createdTimeRange = ref([])
+const soldTimeRange = ref([])
 const preview = ref({ lines: [] })
 const previewTableRef = ref()
 const previewSelectionCache = ref(new Map())
@@ -1691,7 +1711,9 @@ function buildQuery(includePage = true) {
     skuCode: queryParams.skuCode,
     quantityStatus: queryParams.quantityStatus,
     createdStartTime: createdTimeRange.value?.[0],
-    createdEndTime: createdTimeRange.value?.[1]
+    createdEndTime: createdTimeRange.value?.[1],
+    soldStartTime: soldTimeRange.value?.[0],
+    soldEndTime: soldTimeRange.value?.[1]
   }
   if (includePage) {
     params.pageNum = queryParams.pageNum
@@ -1731,6 +1753,7 @@ function handleQuery() {
 function resetQuery() {
   proxy.resetForm('queryRef')
   createdTimeRange.value = []
+  soldTimeRange.value = []
   queryParams.supplierId = undefined
   queryParams.itemName = undefined
   queryParams.skuCode = undefined
@@ -2056,12 +2079,20 @@ onMounted(async () => {
   background: var(--el-bg-color);
 }
 
+.query-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  align-items: flex-start;
+}
+
 .listed-time-filter {
   margin-right: 20px;
+  flex: 0 0 auto;
 }
 
 .listed-time-filter :deep(.el-form-item__content) {
-  min-width: 360px;
+  min-width: 0;
 }
 
 .listed-time-picker {

@@ -2,7 +2,7 @@
   <div class="app-container receipt-order-page" :class="{ 'is-en': isEn }">
     <el-card>
       <el-form :model="queryParams" ref="queryRef" :label-width="formLabelWidth" class="filter-form" @submit.prevent>
-        <el-form-item class="filter-item filter-item-full" :label="tr('入库状态')" prop="orderStatus" :label-width="isEn ? '170px' : undefined">
+        <el-form-item class="filter-item filter-item-full" :label="tr('入库状态')" prop="orderStatus">
           <el-radio-group v-model="queryParams.orderStatus" @change="handleQuery" class="filter-radio-group">
             <el-radio-button
               :key="-2"
@@ -19,7 +19,7 @@
             </el-radio-button>
           </el-radio-group>
         </el-form-item>
-        <el-form-item class="filter-item filter-item-full" :label="tr('入库类型')" prop="optType" :label-width="isEn ? '170px' : undefined">
+        <el-form-item class="filter-item filter-item-full" :label="tr('入库类型')" prop="optType">
           <el-radio-group v-model="queryParams.optType" @change="handleQuery" class="filter-radio-group">
             <el-radio-button
               :key="-1"
@@ -33,10 +33,11 @@
               :label="item.value"
             >
               {{ item.label }}
+              <OptTypeGuideIcon kind="receipt" :type-value="item.value" />
             </el-radio-button>
           </el-radio-group>
         </el-form-item>
-        <el-form-item class="filter-item" :label="tr('入库单号')" prop="orderNo" :label-width="isEn ? '170px' : undefined">
+        <el-form-item class="filter-item" :label="tr('入库单号')" prop="orderNo">
           <el-input
             v-model="queryParams.orderNo"
             :placeholder="tr('请输入入库单号')"
@@ -44,7 +45,7 @@
             @keyup.enter.prevent="handleQuery"
           />
         </el-form-item>
-        <el-form-item class="filter-item" label="SKU" prop="skuCode" :label-width="isEn ? '170px' : undefined">
+        <el-form-item class="filter-item" label="SKU" prop="skuCode">
           <el-input
             v-model="queryParams.skuCode"
             :placeholder="isEn ? 'Please enter SKU' : '请输入SKU编号'"
@@ -223,6 +224,7 @@
         />
       </el-row>
     </el-card>
+    <OptTypeGuideDialog />
   </div>
 </template>
 
@@ -240,6 +242,8 @@ import { createProgressLoading } from '@/utils/progressLoading'
 import { blobValidate } from '@/utils/ruoyi'
 import { downloadXlsx, getExportLanguageHeaders, prepareLanguageXlsx } from '@/utils/xlsxTranslate'
 import { useFixedDrag } from '@/utils/useFixedDrag'
+import OptTypeGuideIcon from '@/views/wms/order/components/OptTypeGuideIcon.vue'
+import OptTypeGuideDialog from '@/views/wms/order/components/OptTypeGuideDialog.vue'
 const route = useRoute();
 
 const { proxy } = getCurrentInstance();
@@ -684,6 +688,17 @@ onActivated(() => {
   display: flex;
   flex-wrap: wrap;
   column-gap: 16px;
+}
+
+.receipt-order-page .filter-form > .el-form-item {
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.receipt-order-page .filter-form .el-form-item__label {
+  width: 80px !important;
+  justify-content: flex-start;
+  text-align: left;
 }
 
 .receipt-order-page .filter-item {
