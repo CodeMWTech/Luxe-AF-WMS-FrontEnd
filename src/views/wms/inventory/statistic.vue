@@ -1498,7 +1498,8 @@ function getItemImage(row) {
 }
 
 function getSkuCode(row) {
-  return row?.skuCode || '-'
+  const skuCode = String(row?.skuCode ?? '').trim()
+  return skuCode || '-'
 }
 
 function formatSupplierName(row) {
@@ -1527,6 +1528,8 @@ function formatTime(t) {
 
 const getCurrentQuery = () => {
   const query = { ...queryParams.value }
+  query.skuCode = String(query.skuCode ?? '').trim() || undefined
+  queryParams.value.skuCode = query.skuCode
   if (isSupplierUser.value) {
     delete query.supplierId
   }
@@ -1980,10 +1983,10 @@ const getList = async () => {
 
 const itemExportDialogVisible = ref(false)
 const itemExportCatalogColumns = computed(() =>
-  visibleItemExportColumns(ITEM_CATALOG_EXPORT_COLUMNS, showCost.value, showSelling.value)
+  visibleItemExportColumns(ITEM_CATALOG_EXPORT_COLUMNS, showCost.value, showSelling.value, showField)
 )
 const itemExportExtraColumns = computed(() =>
-  visibleItemExportColumns(INVENTORY_EXTRA_EXPORT_COLUMNS, showCost.value, showSelling.value)
+  visibleItemExportColumns(INVENTORY_EXTRA_EXPORT_COLUMNS, showCost.value, showSelling.value, showField)
 )
 const itemExportDefaultFileName = computed(() =>
   isEn.value ? 'LuxeAFWMS-Inventory Statistics.xlsx' : 'LuxeAFWMS-库存统计.xlsx'
@@ -2011,7 +2014,7 @@ const confirmItemExport = async ({ exportColumns, includeImages, fileName }) => 
         ...getCurrentQuery(),
         ...exportLanguage,
         exportColumns,
-        includeImages
+        includeImages: includeImages && showField('image')
       },
       {
         signal,
@@ -2028,6 +2031,7 @@ const confirmItemExport = async ({ exportColumns, includeImages, fileName }) => 
       fileName || itemExportDefaultFileName.value,
       signal
     )
+    if (signal.aborted) return
     proxy.$modal.msgSuccess(tr('导出成功'))
     itemExportDialogVisible.value = false
   } catch (e) {
