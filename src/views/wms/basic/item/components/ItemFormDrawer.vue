@@ -58,7 +58,7 @@
             <el-row :gutter="24">
               <el-col :span="12">
                 <el-form-item :label="tr('SKU编码')" prop="skuCode">
-                  <el-input v-model="form.skuCode" :placeholder="tr('请输入SKU编码')"/>
+                  <el-input v-model="form.skuCode" :placeholder="tr('请输入SKU编码')" @blur="form.skuCode = String(form.skuCode ?? '').trim()"/>
                 </el-form-item>
               </el-col>
               <el-col :span="12">

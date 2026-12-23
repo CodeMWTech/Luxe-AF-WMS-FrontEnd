@@ -170,6 +170,11 @@
               :key="release.id"
               class="changelog-item"
               :class="{ 'is-latest': release.id === latestRelease?.id }"
+              role="button"
+              tabindex="0"
+              :aria-label="t('overviewDashboard.changelogOpenDetail')"
+              @click="openChangelogRelease(release)"
+              @keydown.enter.prevent="openChangelogRelease(release)"
             >
               <div class="changelog-item__meta">
                 <span class="changelog-item__date">{{ release.date }}</span>
@@ -192,6 +197,52 @@
             />
           </div>
         </aside>
+
+        <el-dialog
+          v-model="changelogDialogVisible"
+          class="changelog-zoom-dialog"
+          width="720px"
+          append-to-body
+          align-center
+        >
+          <template #header>
+            <div class="changelog-zoom-header">
+              <strong>{{ t('overviewDashboard.changelogTitle') }}</strong>
+              <div class="changelog-zoom-actions">
+                <el-button
+                  :disabled="changelogZoom <= CHANGELOG_ZOOM_MIN"
+                  @click="adjustChangelogZoom(-CHANGELOG_ZOOM_STEP)"
+                >
+                  <el-icon><ZoomOut /></el-icon>
+                  {{ t('overviewDashboard.changelogZoomOut') }}
+                </el-button>
+                <span class="changelog-zoom-value">{{ changelogZoomPercent }}</span>
+                <el-button
+                  :disabled="changelogZoom >= CHANGELOG_ZOOM_MAX"
+                  @click="adjustChangelogZoom(CHANGELOG_ZOOM_STEP)"
+                >
+                  <el-icon><ZoomIn /></el-icon>
+                  {{ t('overviewDashboard.changelogZoomIn') }}
+                </el-button>
+              </div>
+            </div>
+          </template>
+          <article v-if="openedChangelogRelease" class="changelog-zoom-body" :style="{ fontSize: changelogZoomFontSize }">
+            <div class="changelog-item__meta">
+              <span class="changelog-item__date">{{ openedChangelogRelease.date }}</span>
+              <span
+                v-for="moduleKey in openedChangelogRelease.modules"
+                :key="`zoom-${openedChangelogRelease.id}-${moduleKey}`"
+                class="changelog-chip"
+                :class="`is-${moduleKey}`"
+              >{{ changelogModuleLabel(moduleKey) }}</span>
+            </div>
+            <h3>{{ openedChangelogRelease.title }}</h3>
+            <ul>
+              <li v-for="entry in openedChangelogRelease.items" :key="entry">{{ entry }}</li>
+            </ul>
+          </article>
+        </el-dialog>
       </section>
 
       <!-- All modules -->
@@ -303,7 +354,9 @@ import {
   ShoppingCart,
   Star,
   Timer,
-  Wallet
+  Wallet,
+  ZoomIn,
+  ZoomOut
 } from '@element-plus/icons-vue'
 import usePermissionStore, { hasAccessibleRoutePath } from '@/store/modules/permission'
 import useSettingsStore from '@/store/modules/settings'
@@ -337,7 +390,7 @@ const { t, tm, locale } = useI18n()
 const permissionStore = usePermissionStore()
 const settingsStore = useSettingsStore()
 
-const CHANGELOG_MODULE_ORDER = ['vendor', 'inventory', 'order', 'live', 'platform', 'crm', 'basic', 'system']
+const CHANGELOG_MODULE_ORDER = ['vendor', 'inventory', 'order', 'live', 'platform', 'crm', 'basic', 'system', 'login']
 
 const appVersion = packageInfo.version
 const overviewPageRef = ref(null)
@@ -347,6 +400,28 @@ const activeCategory = ref('all')
 const guidelinesOpen = ref(['guidelines'])
 const changelogModuleFilter = ref('all')
 const changelogMonthFilter = ref('all')
+const CHANGELOG_ZOOM_MIN = 1
+const CHANGELOG_ZOOM_MAX = 1.8
+const CHANGELOG_ZOOM_STEP = 0.15
+const changelogDialogVisible = ref(false)
+const openedChangelogRelease = ref(null)
+const changelogZoom = ref(1.25)
+
+const changelogZoomPercent = computed(() => `${Math.round(changelogZoom.value * 100)}%`)
+const changelogZoomFontSize = computed(() => `${(16 * changelogZoom.value).toFixed(1)}px`)
+
+function clampChangelogZoom(value) {
+  return Math.min(CHANGELOG_ZOOM_MAX, Math.max(CHANGELOG_ZOOM_MIN, Number(value.toFixed(2))))
+}
+
+function adjustChangelogZoom(delta) {
+  changelogZoom.value = clampChangelogZoom(changelogZoom.value + delta)
+}
+
+function openChangelogRelease(release) {
+  openedChangelogRelease.value = release
+  changelogDialogVisible.value = true
+}
 const heroIntroTab = ref('advantages')
 let heroResizeObserver
 
@@ -2755,6 +2830,14 @@ function navigateTo(path) {
   border: 1px solid #e8edf5;
   border-radius: 10px;
   background: linear-gradient(160deg, #fbfcff, #fff 70%);
+  cursor: pointer;
+}
+
+.changelog-item:hover,
+.changelog-item:focus-visible {
+  border-color: #cfe5ff;
+  box-shadow: 0 8px 18px rgba(90, 130, 210, 0.1);
+  outline: none;
 }
 
 .changelog-item.is-latest {
@@ -2805,6 +2888,7 @@ function navigateTo(path) {
 .changelog-chip.is-crm { background: #fff7e8; color: #d97706; }
 .changelog-chip.is-basic { background: #fff7e8; color: #9a640f; }
 .changelog-chip.is-system { background: #f1f5f9; color: #64748b; }
+.changelog-chip.is-login { background: #fdf2f8; color: #9f1239; }
 
 .changelog-item h3 {
   margin: 0;
@@ -2824,6 +2908,56 @@ function navigateTo(path) {
 
 .changelog-item li + li {
   margin-top: 4px;
+}
+
+.changelog-zoom-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 28px;
+}
+
+.changelog-zoom-header strong {
+  font-size: 16px;
+}
+
+.changelog-zoom-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.changelog-zoom-value {
+  min-width: 48px;
+  text-align: center;
+  color: #1677ff;
+  font-weight: 700;
+}
+
+.changelog-zoom-body {
+  line-height: 1.7;
+}
+
+.changelog-zoom-body h3 {
+  margin: 8px 0 0;
+  font-size: 1.15em;
+  line-height: 1.45;
+}
+
+.changelog-zoom-body ul {
+  margin: 12px 0 0;
+  padding-left: 1.2em;
+}
+
+.changelog-zoom-body li + li {
+  margin-top: 0.45em;
+}
+
+.changelog-zoom-body .changelog-item__date,
+.changelog-zoom-body .changelog-chip {
+  font-size: 0.75em;
 }
 
 @media (max-width: 768px) {
