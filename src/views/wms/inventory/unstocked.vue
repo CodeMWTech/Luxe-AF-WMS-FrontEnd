@@ -500,13 +500,6 @@ import {
 } from '@/utils/itemExportColumns'
 import { escapeHtml, formatMoney as catalogFormatMoney, openCatalogPdfExport } from '@/utils/catalogPdfExport'
 import { useInventoryView } from '@/utils/inventoryView'
-import ItemExportOptionsDialog from '@/views/wms/components/ItemExportOptionsDialog.vue'
-import {
-  ITEM_CATALOG_EXPORT_COLUMNS,
-  UNSTOCKED_EXTRA_EXPORT_COLUMNS,
-  visibleItemExportColumns,
-  isItemExportAborted
-} from '@/utils/itemExportColumns'
 
 const SELECT_ALL_PAGE_SIZE = 100
 
