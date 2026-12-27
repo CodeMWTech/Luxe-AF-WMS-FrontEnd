@@ -42,8 +42,13 @@
                 :data="itemCategoryTreeSelectList"
                 :props="{ value: 'id', label: 'label', children: 'children' }"
                 value-key="id"
-                :placeholder="tr('请选择')"
+                :placeholder="tr('可多选')"
+                multiple
+                collapse-tags
+                :max-collapse-tags="1"
+                show-checkbox
                 check-strictly
+                check-on-click-node
                 clearable
                 filterable
                 style="width: 100%"
@@ -53,7 +58,7 @@
           <el-col :xs="24" :sm="12" :md="6" :lg="6">
             <el-form-item :label="tr('商品品牌')" prop="itemBrand">
               <el-select
-                v-model="queryParams.itemBrand"
+                v-model="selectedBrandGroups"
                 multiple
                 clearable
                 filterable
@@ -61,7 +66,7 @@
                 style="width: 100%"
               >
                 <el-option
-                  v-for="item in wmsStore.itemBrandList"
+                  v-for="item in brandGroups"
                   :key="String(item.id)"
                   :label="item.brandName"
                   :value="String(item.id)"
@@ -75,9 +80,12 @@
             <el-form-item :label="tr('成色')" prop="itemCondition">
               <el-select
                 v-model="queryParams.itemCondition"
+                multiple
                 clearable
+                collapse-tags
+                :max-collapse-tags="1"
                 style="width: 100%"
-                :placeholder="tr('请选择')"
+                :placeholder="tr('可多选')"
               >
                 <el-option v-for="opt in ITEM_CONDITION_OPTIONS" :key="opt" :label="opt" :value="opt" />
               </el-select>
@@ -197,10 +205,12 @@
             <el-form-item :label="tr('供应商')" prop="supplierId">
               <el-select
                 v-model="queryParams.supplierId"
+                multiple
                 clearable
                 filterable
-                default-first-option
-                :placeholder="tr('请选择供应商')"
+                collapse-tags
+                :max-collapse-tags="1"
+                :placeholder="tr('可多选')"
                 style="width: 100%"
               >
                 <el-option :label="tr('Luxeaf 自有')" :value="-1" />
@@ -495,11 +505,13 @@ import ItemExportOptionsDialog from '@/views/wms/components/ItemExportOptionsDia
 import {
   ITEM_CATALOG_EXPORT_COLUMNS,
   UNSTOCKED_EXTRA_EXPORT_COLUMNS,
+  exportFieldVisible,
   visibleItemExportColumns,
   isItemExportAborted
 } from '@/utils/itemExportColumns'
 import { escapeHtml, formatMoney as catalogFormatMoney, openCatalogPdfExport } from '@/utils/catalogPdfExport'
 import { useInventoryView } from '@/utils/inventoryView'
+import { parseBrandIdList } from '@/utils/itemBrand'
 
 const SELECT_ALL_PAGE_SIZE = 100
 
@@ -546,9 +558,9 @@ const queryParams = ref({
   pageSize: 10,
   itemName: undefined,
   skuCode: undefined,
-  itemCategory: undefined,
+  itemCategory: [],
   itemBrand: [],
-  itemCondition: undefined,
+  itemCondition: [],
   itemYear: undefined,
   costPriceMin: undefined,
   costPriceMax: undefined,
@@ -556,10 +568,42 @@ const queryParams = ref({
   sellingPriceMax: undefined,
   skuCreateBy: undefined,
   authAgency: [],
-  supplierId: undefined,
+  supplierId: [],
   cared: undefined,
   orderByColumn: undefined,
   isAsc: undefined
+})
+
+// 与库存统计、商品管理一致：同名品牌只显示一个筛选项，查询仍带上各分类下的全部品牌 ID。
+const brandGroups = computed(() => {
+  const groups = new Map()
+  for (const brand of wmsStore.itemBrandList || []) {
+    if (brand?.id == null || brand.id === '') continue
+    const id = String(brand.id)
+    const brandName = String(brand.brandName || '').trim()
+    const key = brandName ? `name:${brandName}` : `id:${id}`
+    if (!groups.has(key)) {
+      groups.set(key, { id, brandName: brandName || id, brandIds: [] })
+    }
+    const group = groups.get(key)
+    if (!group.brandIds.includes(id)) group.brandIds.push(id)
+  }
+  return [...groups.values()]
+})
+
+const selectedBrandGroups = computed({
+  get() {
+    const selectedIds = new Set(parseBrandIdList(queryParams.value.itemBrand))
+    return brandGroups.value
+      .filter(group => group.brandIds.some(id => selectedIds.has(id)))
+      .map(group => group.id)
+  },
+  set(values) {
+    const selectedGroups = new Set(values)
+    queryParams.value.itemBrand = brandGroups.value
+      .filter(group => selectedGroups.has(group.id))
+      .flatMap(group => group.brandIds)
+  }
 })
 
 function rowKey(row) {
@@ -828,9 +872,9 @@ function buildRequestQuery() {
 
   if (p.itemName != null && String(p.itemName).trim() !== '') q.itemName = String(p.itemName).trim()
   if (p.skuCode != null && String(p.skuCode).trim() !== '') q.skuCode = String(p.skuCode).trim()
-  if (p.itemCategory != null && p.itemCategory !== '') q.itemCategory = String(p.itemCategory)
+  if (Array.isArray(p.itemCategory) && p.itemCategory.length) q.itemCategory = p.itemCategory
   if (Array.isArray(p.itemBrand) && p.itemBrand.length) q.itemBrand = p.itemBrand
-  if (p.itemCondition) q.itemCondition = p.itemCondition
+  if (Array.isArray(p.itemCondition) && p.itemCondition.length) q.itemCondition = p.itemCondition
 
   const y = numParam(p.itemYear)
   if (y !== undefined) q.itemYear = y
@@ -852,7 +896,7 @@ function buildRequestQuery() {
     q.skuCreateBy = String(p.skuCreateBy).trim()
   }
   if (Array.isArray(p.authAgency) && p.authAgency.length) q.authAgency = p.authAgency
-  if (p.supplierId != null && p.supplierId !== '') q.supplierId = p.supplierId
+  if (Array.isArray(p.supplierId) && p.supplierId.length) q.supplierId = p.supplierId
   if (typeof p.cared === 'boolean') q.cared = p.cared
 
   return q
@@ -867,10 +911,20 @@ function buildAmountRequestQuery() {
 
 const itemExportDialogVisible = ref(false)
 const itemExportCatalogColumns = computed(() =>
-  visibleItemExportColumns(ITEM_CATALOG_EXPORT_COLUMNS, canViewCostPrice.value, canViewSellingPrice.value, showField)
+  visibleItemExportColumns(
+    ITEM_CATALOG_EXPORT_COLUMNS,
+    canViewCostPrice.value,
+    canViewSellingPrice.value,
+    exportFieldVisible(showField, isSupplierUser.value)
+  )
 )
 const itemExportExtraColumns = computed(() =>
-  visibleItemExportColumns(UNSTOCKED_EXTRA_EXPORT_COLUMNS, canViewCostPrice.value, canViewSellingPrice.value, showField)
+  visibleItemExportColumns(
+    UNSTOCKED_EXTRA_EXPORT_COLUMNS,
+    canViewCostPrice.value,
+    canViewSellingPrice.value,
+    exportFieldVisible(showField, isSupplierUser.value)
+  )
 )
 const itemExportDefaultFileName = computed(() =>
   isEn.value ? 'LuxeAFWMS-Unstocked SKUs.xlsx' : 'LuxeAFWMS-未入库商品.xlsx'

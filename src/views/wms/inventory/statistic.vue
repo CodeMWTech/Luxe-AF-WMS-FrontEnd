@@ -112,7 +112,15 @@
           </el-col>
           <el-col :xs="24" :sm="12" :md="6" :lg="6">
             <el-form-item v-if="showField('condition')" :label="tr('成色')" prop="itemCondition">
-              <el-select v-model="queryParams.itemCondition" clearable style="width: 100%" :placeholder="tr('请选择')">
+              <el-select
+                v-model="queryParams.itemCondition"
+                multiple
+                clearable
+                collapse-tags
+                :max-collapse-tags="1"
+                style="width: 100%"
+                :placeholder="tr('可多选')"
+              >
                 <el-option v-for="opt in ITEM_CONDITION_OPTIONS" :key="opt" :label="opt" :value="opt" />
               </el-select>
             </el-form-item>
@@ -854,6 +862,7 @@ import ItemExportOptionsDialog from '@/views/wms/components/ItemExportOptionsDia
 import {
   ITEM_CATALOG_EXPORT_COLUMNS,
   INVENTORY_EXTRA_EXPORT_COLUMNS,
+  exportFieldVisible,
   visibleItemExportColumns,
   isItemExportAborted
 } from '@/utils/itemExportColumns'
@@ -1018,7 +1027,7 @@ const createDefaultQueryParams = () => ({
   itemCategory: [],
   supplierId: [],
   itemBrand: [],
-  itemCondition: undefined,
+  itemCondition: [],
   year: undefined,
   cared: undefined,
   defaultQty: undefined,
@@ -1983,10 +1992,20 @@ const getList = async () => {
 
 const itemExportDialogVisible = ref(false)
 const itemExportCatalogColumns = computed(() =>
-  visibleItemExportColumns(ITEM_CATALOG_EXPORT_COLUMNS, showCost.value, showSelling.value, showField)
+  visibleItemExportColumns(
+    ITEM_CATALOG_EXPORT_COLUMNS,
+    showCost.value,
+    showSelling.value,
+    exportFieldVisible(showField, isSupplierUser.value)
+  )
 )
 const itemExportExtraColumns = computed(() =>
-  visibleItemExportColumns(INVENTORY_EXTRA_EXPORT_COLUMNS, showCost.value, showSelling.value, showField)
+  visibleItemExportColumns(
+    INVENTORY_EXTRA_EXPORT_COLUMNS,
+    showCost.value,
+    showSelling.value,
+    exportFieldVisible(showField, isSupplierUser.value)
+  )
 )
 const itemExportDefaultFileName = computed(() =>
   isEn.value ? 'LuxeAFWMS-Inventory Statistics.xlsx' : 'LuxeAFWMS-库存统计.xlsx'
