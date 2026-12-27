@@ -124,9 +124,9 @@ export function useItemCategory({
   const handleQueryType = (node, data) => {
     queryParams.value.pageNum = 1
     if (data.data.label === '全部') {
-      queryParams.value.itemCategory = ''
+      queryParams.value.itemCategory = []
     } else {
-      queryParams.value.itemCategory = data.data.id
+      queryParams.value.itemCategory = [data.data.id]
     }
     getList()
   }

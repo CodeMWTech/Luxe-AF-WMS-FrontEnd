@@ -1,6 +1,7 @@
 export const ITEM_CATALOG_EXPORT_COLUMNS = [
   { id: 'itemName', zh: '商品名称', en: 'Item name' },
   { id: 'skuCode', zh: 'SKU编码', en: 'SKU code' },
+  { id: 'supplierName', zh: '供应商', en: 'Supplier', viewKey: 'supplier' },
   { id: 'itemCategory', zh: '商品分类', en: 'Category', viewKey: 'category' },
   { id: 'itemBrand', zh: '商品品牌', en: 'Brand', viewKey: 'brand' },
   { id: 'itemCondition', zh: '成色', en: 'Condition', viewKey: 'condition' },
@@ -25,7 +26,6 @@ export const ITEM_CATALOG_EXPORT_COLUMNS = [
 ]
 
 export const INVENTORY_EXTRA_EXPORT_COLUMNS = [
-  { id: 'supplierName', zh: '供应商', en: 'Supplier', viewKey: 'supplier' },
   { id: 'warehouseName', zh: '仓库', en: 'Warehouse' },
   { id: 'rootWarehouseName', zh: '一级仓库', en: 'Root warehouse' },
   { id: 'roomName', zh: '房间', en: 'Room' },
@@ -41,7 +41,6 @@ export const INVENTORY_EXTRA_EXPORT_COLUMNS = [
 ]
 
 export const UNSTOCKED_EXTRA_EXPORT_COLUMNS = [
-  { id: 'supplierName', zh: '供应商', en: 'Supplier', viewKey: 'supplier' },
   { id: 'neverInbound', zh: '状态', en: 'Status' },
   { id: 'createBy', zh: '创建人', en: 'Creator' },
   { id: 'createTime', zh: '创建时间', en: 'Created at' }
@@ -60,6 +59,13 @@ export const HISTORY_EXTRA_EXPORT_COLUMNS = [
   { id: 'createBy', zh: '操作人', en: 'Operator' },
   { id: 'operateTime', zh: '操作时间', en: 'Operation time' }
 ]
+
+export function exportFieldVisible(shows, isSupplierUser) {
+  return (key) => {
+    if (key === 'supplier' && isSupplierUser) return false
+    return typeof shows === 'function' ? shows(key) : true
+  }
+}
 
 export function visibleItemExportColumns(columns, canViewCost, canViewSelling, shows) {
   const canShow = typeof shows === 'function' ? shows : () => true

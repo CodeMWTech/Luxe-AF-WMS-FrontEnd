@@ -166,6 +166,21 @@ export default {
     },
     changelogReleases: [
       {
+        id: '2026-12-unstocked-supplier-multiselect',
+        month: '2026-12',
+        date: 'December 2026',
+        modules: ['inventory', 'basic', 'vendor'],
+        title: 'Multi-select filters, supplier on export, and sold SKUs not forced in smart settlement',
+        items: [
+          'Inventory statistics, unstocked, and item management filters now match: supplier and condition are multi-select. Search and export use the current filters. Year stays a typed exact year.',
+          'Unstocked category is multi-select. Inventory statistics already allowed multi category, brand, and agency. Unstocked brand dropdown now matches inventory statistics: duplicate names show once, and selecting one includes every brand ID with that name.',
+          'Item management still uses the left category tree for one category. Supplier and condition on the top form are multi-select.',
+          'Item management Excel export now includes supplier under item-profile fields. Inventory statistics and unstocked move supplier there too.',
+          'Supplier accounts still export only their own items and no longer see the supplier column in the export picker.',
+          'When you add SKUs to a smart settlement, sold pending items are added as normal settlement. Only unsold remaining amounts are forced. Sold SKUs that still have a pending amount can no longer be confirmed as forced settlement.',
+        ],
+      },
+      {
         id: '2026-12-wms-followups',
         month: '2026-12',
         date: 'December 2026',

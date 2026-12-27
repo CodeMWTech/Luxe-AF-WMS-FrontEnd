@@ -40,7 +40,15 @@
           </el-col>
           <el-col :xs="24" :sm="12" :md="6" :lg="6">
             <el-form-item v-if="fieldVisible('condition')" label="成色" prop="itemCondition">
-              <el-select v-model="queryParams.itemCondition" placeholder="请选择成色" clearable style="width: 100%">
+              <el-select
+                v-model="queryParams.itemCondition"
+                multiple
+                collapse-tags
+                :max-collapse-tags="1"
+                placeholder="可多选"
+                clearable
+                style="width: 100%"
+              >
                 <el-option v-for="item in ITEM_CONDITION_OPTIONS" :key="item" :label="item" :value="item"/>
               </el-select>
             </el-form-item>
@@ -91,7 +99,16 @@
           </el-col>
           <el-col :xs="24" :sm="24" :md="12" :lg="12" v-if="fieldVisible('supplier') && !isSupplierUser">
             <el-form-item label="供应商" prop="supplierId">
-              <el-select v-model="queryParams.supplierId" placeholder="请选择供应商" clearable style="width: 100%">
+              <el-select
+                v-model="queryParams.supplierId"
+                multiple
+                clearable
+                filterable
+                collapse-tags
+                :max-collapse-tags="1"
+                :placeholder="tr('可多选')"
+                style="width: 100%"
+              >
                 <el-option :label="tr('Luxeaf 自有')" :value="-1" />
                 <el-option v-for="s in supplierOptions" :key="s.id" :label="s.supplierName" :value="s.id" />
               </el-select>
