@@ -375,6 +375,7 @@ import { downloadXlsx, getExportLanguageHeaders, getExportLanguagePayload, prepa
 import ItemExportOptionsDialog from '@/views/wms/components/ItemExportOptionsDialog.vue'
 import {
   ITEM_CATALOG_EXPORT_COLUMNS,
+  exportFieldVisible,
   visibleItemExportColumns,
   isItemExportAborted
 } from '@/utils/itemExportColumns'
@@ -854,8 +855,8 @@ const data = reactive({
     itemName: undefined,
     skuCode: undefined,         // SKU编码
     itemBrand: [],              // 列表筛选：品牌多选
-    itemCategory: undefined,    // 分类
-    itemCondition: undefined,   // 成色
+    itemCategory: [],           // 左侧分类树（单选，按列表传）
+    itemCondition: [],          // 成色多选
     year: undefined,            // 年份
     cared: undefined,           // 是否已护理
     defaultQty: undefined,      // 默认数量
@@ -864,7 +865,7 @@ const data = reactive({
     createTimeRange: [],        // 创建时间区间 [开始, 结束]
     sellingPriceMin: undefined, // 销售价下限(元)
     sellingPriceMax: undefined, // 销售价上限(元)
-    supplierId: undefined,      // 供应商筛选
+    supplierId: [],             // 供应商多选
   },
   rules: {
     itemName: [
@@ -1912,7 +1913,12 @@ const treeRef = ref(null)
 const itemExportDialogVisible = ref(false)
 const itemExportLoading = ref(false)
 const itemExportCatalogColumns = computed(() =>
-  visibleItemExportColumns(ITEM_CATALOG_EXPORT_COLUMNS, showCostPrice.value, showSellingPrice.value, fieldVisible)
+  visibleItemExportColumns(
+    ITEM_CATALOG_EXPORT_COLUMNS,
+    showCostPrice.value,
+    showSellingPrice.value,
+    exportFieldVisible(fieldVisible, isSupplierUser.value)
+  )
 )
 const itemExportDefaultFileName = computed(() =>
   isEn.value ? 'LuxeAFWMS-Item Management.xlsx' : 'LuxeAFWMS-商品管理.xlsx'

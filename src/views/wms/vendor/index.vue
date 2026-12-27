@@ -498,7 +498,7 @@
         <el-button type="warning" plain icon="Plus" @click="openForceSkuDialog">
           {{ settlementEntryMode === 'manual'
             ? text('继续添加 SKU', 'Add more SKUs')
-            : text('手工添加 SKU 强制结算', 'Add SKU for forced settlement') }}
+            : text('手工添加 SKU', 'Add SKUs') }}
         </el-button>
         <el-select v-model="previewTypeFilter" style="width: 160px" @change="previewPagination.pageNum = 1">
           <el-option :label="text('全部类型', 'All types')" value="ALL" />
@@ -661,18 +661,14 @@
 
     <el-dialog
       v-model="forceSkuVisible"
-      :title="settlementEntryMode === 'manual'
-        ? text('选择要结算的 SKU', 'Select SKUs to settle')
-        : text('选择强制结算 SKU', 'Select forced-settlement SKUs')"
+      :title="text('选择要结算的 SKU', 'Select SKUs to settle')"
       width="78%"
       top="7vh"
       append-to-body
       destroy-on-close
     >
       <el-alert
-        :title="settlementEntryMode === 'manual'
-          ? text('显示当前供货商仍可正常结算或强制结算的已采购 SKU。已售待结按正常结算加入，未出库有剩余金额的按强制结算加入。已结清的不再显示。', 'Shows purchased SKUs that can still be settled normally or by force. Sold pending items are added as normal settlement; unsold remaining amounts are added as forced settlement.')
-          : text('仅显示当前供货商仍有剩余可强制结算金额的已采购 SKU，已结清的不再显示；翻页或查询时会保留全部已选项。已在结算明细中的 SKU 会同步原行勾选状态，不会重复新增结算明细。', 'Only purchased SKUs with a positive remaining forced-settlement amount are shown; fully settled SKUs are excluded. Selections are retained across pages and searches. Existing preview SKUs sync their selection instead of creating duplicates.')"
+        :title="text('显示当前供货商仍可正常结算或强制结算的已采购 SKU。已售待结按正常结算加入，未出库有剩余金额的按强制结算加入。已结清的不再显示。', 'Shows purchased SKUs that can still be settled normally or by force. Sold pending items are added as normal settlement; unsold remaining amounts are added as forced settlement.')"
         type="warning"
         show-icon
         :closable="false"
@@ -685,7 +681,7 @@
         <el-form-item :label="text('商品', 'Item')">
           <el-input v-model="forceSkuQuery.itemName" clearable @keyup.enter="searchForceSkuCandidates" />
         </el-form-item>
-        <el-form-item v-if="settlementEntryMode === 'manual'" :label="text('结算类型', 'Type')">
+        <el-form-item :label="text('结算类型', 'Type')">
           <el-select v-model="forceSkuQuery.settleKind" style="width: 160px" @change="searchForceSkuCandidates">
             <el-option :label="text('全部类型', 'All types')" value="ALL" />
             <el-option :label="text('正常结算', 'Normal')" value="NORMAL" />
@@ -709,7 +705,7 @@
         @select-all="handleForceSkuSelectAll"
       >
         <el-table-column type="selection" width="52" :selectable="canSelectForceSku" />
-        <el-table-column v-if="settlementEntryMode === 'manual'" :label="text('结算类型', 'Type')" width="110">
+        <el-table-column :label="text('结算类型', 'Type')" width="110">
           <template #default="{ row }">
             <el-tag :type="isNormalSettleCandidate(row) ? 'success' : 'warning'" effect="plain">
               {{ isNormalSettleCandidate(row) ? text('正常结算', 'Normal') : text('强制结算', 'Forced') }}
@@ -730,7 +726,7 @@
         <el-table-column :label="text('累计已结算', 'Settled')" width="135" align="right">
           <template #default="{ row }">{{ money(row.settledAmount) }}</template>
         </el-table-column>
-        <el-table-column :label="settlementEntryMode === 'manual' ? text('本次可结算', 'Available now') : text('剩余可强制结算', 'Available to force')" width="165" align="right">
+        <el-table-column :label="text('本次可结算', 'Available now')" width="165" align="right">
           <template #default="{ row }">{{ money(manualCandidateAmount(row)) }}</template>
         </el-table-column>
       </el-table>
@@ -748,9 +744,7 @@
             <span>{{ text('当前勾选结算总额', 'Selected settlement total') }}</span>
             <strong>{{ money(forceSkuSelectedAmount) }}</strong>
             <div class="force-sku-selected-summary__tip">
-              {{ settlementEntryMode === 'manual'
-                ? text('含跨页勾选；已售待结按正常可结算金额加入，未出库剩余按强制结算金额加入。', 'Includes selections across pages. Sold pending items use the normal amount; unsold remaining amounts use forced settlement.')
-                : text('含跨页勾选；已有明细按本次金额，新增 SKU 按剩余可强制结算金额。', 'Includes selections across pages. Existing lines use their current settlement amounts; new SKUs use the remaining amount available to force.') }}
+              {{ text('含跨页勾选；已售待结按正常可结算金额加入，未出库剩余按强制结算金额加入。', 'Includes selections across pages. Sold pending items use the normal amount; unsold remaining amounts use forced settlement.') }}
             </div>
           </div>
           <div class="force-sku-footer__actions">
@@ -1401,7 +1395,7 @@ function isNormalSettleCandidate(row) {
 }
 
 function manualCandidateAmount(row) {
-  if (settlementEntryMode.value === 'manual' && isNormalSettleCandidate(row)) {
+  if (isNormalSettleCandidate(row)) {
     return Number(row.pendingSettlementAmount || 0)
   }
   return forceCandidateRemainingAmount(row)
@@ -1410,10 +1404,7 @@ function manualCandidateAmount(row) {
 function canSelectForceSku(row) {
   const alreadyAdded = (preview.value.lines || []).some(line => String(line.skuId) === String(row.skuId))
   if (alreadyAdded) return true
-  if (settlementEntryMode.value === 'manual') {
-    return isNormalSettleCandidate(row) || forceCandidateRemainingAmount(row) > 0
-  }
-  return forceCandidateRemainingAmount(row) > 0
+  return isNormalSettleCandidate(row) || forceCandidateRemainingAmount(row) > 0
 }
 
 function updateForceSkuSelectionCache(candidates, lines) {
@@ -1483,7 +1474,6 @@ async function loadForceSkuCandidates() {
 }
 
 function forceSkuQuantityStatus() {
-  if (settlementEntryMode.value !== 'manual') return 'FORCE_AVAILABLE'
   if (forceSkuQuery.settleKind === 'NORMAL') return 'UNSETTLED'
   if (forceSkuQuery.settleKind === 'FORCED') return 'MANUAL_FORCED'
   return 'MANUAL_AVAILABLE'
@@ -1581,7 +1571,7 @@ async function addForcedSkuLines() {
   const selectedSkuIds = new Set(forceSkuSelected.value.map(row => String(row.skuId)))
   const addedLines = forceSkuSelected.value
     .filter(row => !existingBySku.has(String(row.skuId)) && canSelectForceSku(row))
-    .map(row => settlementEntryMode.value === 'manual' ? toManualSettlementLine(row) : toForcedSettlementLine(row))
+    .map(row => toManualSettlementLine(row))
   preview.value.lines.push(...addedLines)
   const nextPreviewCache = new Map(previewSelectionCache.value)
   for (const line of addedLines) nextPreviewCache.set(String(line.skuId), line)
