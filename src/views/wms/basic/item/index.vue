@@ -146,15 +146,16 @@
       @remove="removeNameTag"
       @insert="insertNameTag"
     />
-    <el-dialog v-model="importDialog.visible" :title="tr('导入Excel')" width="680px" append-to-body :close-on-click-modal="false">
-      <div class="import-dialog">
-        <el-alert
-          :title="tr('请上传商品Excel和图片Zip压缩包，系统会创建导入任务并在后台处理。')"
-          type="info"
-          show-icon
-          :closable="false"
-          class="import-dialog__alert"
-        />
+    <el-dialog v-model="importDialog.visible" :title="importDialog.guide ? $t('wmsGuide.importHelp') : tr('导入Excel')"
+      width="min(720px, calc(100vw - 32px))" class="item-import-window" append-to-body align-center :close-on-click-modal="false">
+      <ItemImportGuide v-if="importDialog.guide" :is-supplier="isSupplierUser" />
+      <div v-show="!importDialog.guide" class="import-dialog">
+        <div class="import-dialog__intro">
+          <span>{{ $t('wmsGuide.files') }}</span>
+          <el-button link type="primary" :disabled="importDialog.loading" @click="importDialog.guide = true">
+            {{ $t('wmsGuide.importHelp') }}
+          </el-button>
+        </div>
         <div class="import-dialog__toolbar">
           <el-button type="primary" plain icon="Download" @click="handleDownloadImportTemplate">{{ tr('下载模板') }}</el-button>
           <el-button
@@ -166,7 +167,8 @@
         </div>
         <div class="import-upload-grid">
           <div class="import-upload-card" :class="{ 'import-upload-card--selected': !!importDialog.excelFile }">
-            <div class="import-upload-card__label">Excel</div>
+            <div class="import-upload-card__label">{{ $t('wmsGuide.items') }}</div>
+            <div class="import-upload-card__caption">{{ $t('wmsGuide.perRow') }}</div>
             <el-upload
               ref="importExcelUploadRef"
               class="import-upload-drop"
@@ -200,7 +202,8 @@
             </el-upload>
           </div>
           <div class="import-upload-card" :class="{ 'import-upload-card--selected': !!importDialog.zipFile }">
-            <div class="import-upload-card__label">Zip</div>
+            <div class="import-upload-card__label">{{ $t('wmsGuide.pictures') }}</div>
+            <div class="import-upload-card__caption">{{ $t('wmsGuide.perFolder') }}</div>
             <el-upload
               ref="importZipUploadRef"
               class="import-upload-drop"
@@ -249,8 +252,14 @@
         </div>
       </div>
       <template #footer>
-        <el-button :disabled="importDialog.loading" @click="importDialog.visible = false">{{ tr('取消') }}</el-button>
-        <el-button type="primary" :loading="importDialog.loading" @click="submitImportDialog">{{ tr('开始导入') }}</el-button>
+        <template v-if="importDialog.guide">
+          <el-button plain @click="handleDownloadImportTemplate">{{ tr('下载模板') }}</el-button>
+          <el-button type="primary" @click="importDialog.guide = false">{{ $t('wmsGuide.back') }}</el-button>
+        </template>
+        <template v-else>
+          <el-button :disabled="importDialog.loading" @click="importDialog.visible = false">{{ tr('取消') }}</el-button>
+          <el-button type="primary" :loading="importDialog.loading" @click="submitImportDialog">{{ tr('开始导入') }}</el-button>
+        </template>
       </template>
     </el-dialog>
     <el-dialog v-model="importLogDialog.visible" :title="tr('上传日志')" width="980px" append-to-body class="import-log-dialog">
@@ -340,6 +349,7 @@
 </template>
 
 <script setup name="Item">
+import ItemImportGuide from './components/ItemImportGuide.vue'
 import { itemRelationPayload } from '@/utils/itemDetailFields'
 import {
   getItem,
@@ -457,6 +467,7 @@ function handleMaterialChange(id) {
 const itemList = ref([]);
 const itemTableRef = ref(null);
 const importDialog = reactive({
+  guide: false,
   visible: false,
   loading: false,
   uploadProgress: 0,
@@ -2049,6 +2060,7 @@ function formatImportError(message) {
 }
 
 function openImportDialog() {
+  importDialog.guide = false
   importDialog.visible = true
   nextTick(() => clearImportFiles())
 }
@@ -2270,8 +2282,29 @@ onActivated(() => {
 })
 </script>
 <style>
-.import-dialog__alert {
-  margin-bottom: 0;
+.item-import-window .el-dialog__body {
+  word-break: normal;
+  padding-top: 12px;
+  padding-bottom: 16px;
+  max-height: 68vh;
+  overflow: auto;
+}
+
+.import-dialog__intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-text-color-regular);
+  padding: 10px 14px;
+  line-height: 1.6;
+  border-radius: var(--el-border-radius-base);
+}
+
+.import-dialog__intro .el-button {
+  flex-shrink: 0;
+  color: var(--el-color-primary-dark-2);
 }
 
 .import-dialog__toolbar {
@@ -2279,8 +2312,6 @@ onActivated(() => {
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #ebeef5;
 }
 
 .import-upload-grid {
@@ -2295,10 +2326,16 @@ onActivated(() => {
 }
 
 .import-upload-card__label {
-  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.import-upload-card__caption {
+  margin: 4px 0 10px;
+  line-height: 1.5;
   font-size: 13px;
-  font-weight: 500;
-  color: #606266;
+  color: var(--el-text-color-regular);
 }
 
 .import-upload-card--selected .import-upload-card__label {
