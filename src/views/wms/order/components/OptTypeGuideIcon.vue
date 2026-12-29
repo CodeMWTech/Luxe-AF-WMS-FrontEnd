@@ -1,6 +1,7 @@
 <template>
   <el-tooltip :content="tr('查看类型说明')" placement="top">
-    <el-icon class="opt-type-guide-icon" @click.stop="open"><InfoFilled /></el-icon>
+    <el-icon class="opt-type-guide-icon" role="button" tabindex="0" :aria-label="tr('查看类型说明')"
+      @click.stop.prevent="open" @keydown.enter.stop.prevent="open" @keydown.space.stop.prevent="open"><InfoFilled /></el-icon>
   </el-tooltip>
 </template>
 

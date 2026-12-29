@@ -1,5 +1,5 @@
 <template>
-  <div class="login" :class="{ 'is-festive': introRevealed }">
+  <div class="login" :class="{ 'intro-finished': finished }">
     <video
       ref="videoRef"
       class="login-video"
@@ -12,17 +12,11 @@
       @loadedmetadata="onVideoMeta"
       @timeupdate="onVideoTimeUpdate"
       @ended="onVideoEnded"
+      @error="revealNow"
     />
+    <canvas ref="finaleRef" class="login-finale" width="1920" height="1080" aria-hidden="true" />
     <div class="login-fallback" aria-hidden="true" />
     <div class="login-shade" aria-hidden="true" />
-    <div class="login-snow" aria-hidden="true">
-      <span
-        v-for="flake in flakes"
-        :key="flake.id"
-        class="snowflake"
-        :style="flake.style"
-      >❄</span>
-    </div>
 
     <main class="login-shell">
       <section class="brand-panel" aria-hidden="true">
@@ -129,7 +123,8 @@
 </template>
 
 <script setup>
-import { computed, getCurrentInstance, onUnmounted, ref } from 'vue'
+import { computed, getCurrentInstance, onMounted, onUnmounted, ref } from 'vue'
+import { startFinale } from './newYearFinale'
 import { useRoute, useRouter } from 'vue-router'
 import { getCodeImg } from '@/api/login'
 import Cookies from 'js-cookie'
@@ -139,23 +134,18 @@ import { useI18n } from 'vue-i18n'
 import { resolvePostLoginRedirect } from '@/utils/mobileDevice'
 import LoginConsentNotice from '@/components/LoginConsentNotice/index.vue'
 
-/**
- * 登录页背景视频。圣诞期间使用节日版本，节后把这里改回下面那行默认视频即可。
- * const loginVideoUrl = new URL('../../../videos/A_high-end,_minimalist_luxury_secondary_202607092241-remove-mark.mp4', import.meta.url).href
- */
-const loginVideoUrl = new URL('../../../videos/christmas-luxe-af.mp4', import.meta.url).href
+// 常规版文件名为 A_high-end,_minimalist_luxury_secondary_202607092241-remove-mark.mp4。
+const loginVideoUrl = new URL('../../../videos/new-year-2027.mp4', import.meta.url).href
 
-/**
- * 片头：视频快结束时登录卡才淡入。之后视频从头循环，登录卡保持显示。
- * 点「重播动画」才会再藏一次卡片、从头看片头。
- */
+// 登录表单在片尾淡入，视频停留在最后一帧，只有手动重播才回到开头。
 const REVEAL_BEFORE_END = 1.6
 const REVEAL_FALLBACK_MS = 14000
-const SNOW_COUNT = 22
 
 const introRevealed = ref(false)
 const videoRef = ref(null)
-const flakes = ref([])
+const finished = ref(false)
+const finaleRef = ref(null)
+let finale
 let revealTimer = null
 
 const userStore = useUserStore()
@@ -185,26 +175,6 @@ const codeUrl = ref('')
 const loading = ref(false)
 const captchaEnabled = ref(true)
 
-function buildSnow() {
-  flakes.value = Array.from({ length: SNOW_COUNT }, (_, index) => {
-    const size = 10 + Math.round(Math.random() * 14)
-    const left = Math.round(Math.random() * 100)
-    const delay = Math.round(Math.random() * 900)
-    const duration = 4200 + Math.round(Math.random() * 2800)
-    const drift = Math.round((Math.random() - 0.5) * 80)
-    return {
-      id: index,
-      style: {
-        left: `${left}%`,
-        fontSize: `${size}px`,
-        animationDelay: `${delay}ms`,
-        animationDuration: `${duration}ms`,
-        '--snow-drift': `${drift}px`
-      }
-    }
-  })
-}
-
 function clearRevealTimer() {
   if (revealTimer) {
     window.clearTimeout(revealTimer)
@@ -215,21 +185,27 @@ function clearRevealTimer() {
 function revealNow() {
   if (introRevealed.value) return
   introRevealed.value = true
-  buildSnow()
   clearRevealTimer()
 }
 
 function onVideoMeta() {
+  if (finished.value) {
+    skipIntro()
+    return
+  }
   const video = videoRef.value
   if (!video || !Number.isFinite(video.duration) || video.duration <= 0) {
     return
   }
   const waitMs = Math.max(0, (video.duration - REVEAL_BEFORE_END) * 1000)
-  clearRevealTimer()
-  revealTimer = window.setTimeout(revealNow, waitMs)
+  if (!introRevealed.value) {
+    clearRevealTimer()
+    revealTimer = window.setTimeout(revealNow, waitMs)
+  }
 }
 
 function onVideoTimeUpdate() {
+  finale?.update()
   const video = videoRef.value
   if (!video || introRevealed.value) return
   if (!Number.isFinite(video.duration) || video.duration <= 0) return
@@ -239,26 +215,31 @@ function onVideoTimeUpdate() {
 }
 
 function onVideoEnded() {
+  finished.value = true
+  finale?.update()
   revealNow()
-  const video = videoRef.value
-  if (!video) return
-  video.currentTime = 0
-  video.play().catch(() => {})
 }
 
 function skipIntro() {
-  revealNow()
+  const video = videoRef.value
+  video?.pause()
+  if (video && Number.isFinite(video.duration) && video.duration > 0) {
+    video.currentTime = Math.max(0, video.duration - 0.04)
+  }
+  onVideoEnded()
 }
 
 function replayIntro() {
-  introRevealed.value = false
-  flakes.value = []
   const video = videoRef.value
-  if (video) {
-    video.currentTime = 0
-    video.play().catch(() => {})
-  }
+  if (!video || video.error) return
+  finale?.reset()
+  finished.value = false
+  introRevealed.value = false
+  video.currentTime = 0
+  clearRevealTimer()
+  revealTimer = window.setTimeout(revealNow, REVEAL_FALLBACK_MS)
   onVideoMeta()
+  video.play().catch(revealNow)
 }
 
 function handleLogin() {
@@ -312,7 +293,13 @@ getCode()
 getCookie()
 revealTimer = window.setTimeout(revealNow, REVEAL_FALLBACK_MS)
 
+onMounted(() => {
+  finale = startFinale(finaleRef.value, videoRef.value)
+  videoRef.value?.play().catch(revealNow)
+})
+
 onUnmounted(() => {
+  finale?.dispose()
   clearRevealTimer()
 })
 </script>
@@ -336,7 +323,7 @@ $login-muted: rgba(244, 239, 230, 0.72);
 .login-video,
 .login-fallback,
 .login-shade,
-.login-snow {
+.login-finale {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -362,34 +349,13 @@ $login-muted: rgba(244, 239, 230, 0.72);
   background: linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0) 72%, rgba(0, 0, 0, 0.16) 100%);
 }
 
-.login-snow {
-  z-index: 3;
+.login-finale {
+  object-fit: cover;
   pointer-events: none;
-  overflow: hidden;
-}
-
-.snowflake {
-  position: absolute;
-  top: -8%;
-  color: rgba(255, 255, 255, 0.82);
-  text-shadow: 0 0 10px rgba(201, 163, 106, 0.35);
   opacity: 0;
-  animation-name: snowfall;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
 }
 
-@keyframes snowfall {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 0, 0) rotate(0deg);
-  }
-  12% { opacity: 0.9; }
-  100% {
-    opacity: 0;
-    transform: translate3d(var(--snow-drift), 112vh, 0) rotate(220deg);
-  }
-}
+.login-finale.ready { opacity: 1; }
 
 .login-shell {
   position: relative;
@@ -406,10 +372,16 @@ $login-muted: rgba(244, 239, 230, 0.72);
 }
 
 .brand-panel {
+  opacity: 0;
+  transition: opacity 1s ease;
   align-self: end;
   padding-bottom: 4vh;
   color: #ffffff;
   text-shadow: 0 18px 60px rgba(0, 0, 0, 0.34);
+}
+
+.intro-finished .brand-panel {
+  opacity: 1;
 }
 
 .brand-kicker {

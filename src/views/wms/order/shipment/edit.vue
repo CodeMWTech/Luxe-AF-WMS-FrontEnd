@@ -52,6 +52,7 @@
               </el-form-item>
             </el-col>
           </el-row>
+          <OptTypeGuideDialog kind="shipment" :type-value="form.optType" />
           <el-row :gutter="24">
             <el-col :span="11">
               <el-form-item :label="tr('备注')" prop="remark">
@@ -187,7 +188,6 @@
         </div>
       </div>
     </div>
-    <OptTypeGuideDialog />
   </div>
 </template>
 
