@@ -60,28 +60,3 @@ export function exportShipmentOrder(id, config = {}) {
     ...config
   })
 }
-
-export function getShipmentBatchExportOperators() {
-  return request({
-    url: '/wms/shipmentOrder/batch-export/operators',
-    method: 'get'
-  })
-}
-
-export function previewShipmentBatchExport(data = {}) {
-  return request({
-    url: '/wms/shipmentOrder/batch-export/preview',
-    method: 'post',
-    data
-  })
-}
-
-export function batchExportShipmentOrders(data = {}, config = {}) {
-  return request({
-    url: '/wms/shipmentOrder/batch-export',
-    method: 'post',
-    data,
-    responseType: 'blob',
-    ...config
-  })
-}

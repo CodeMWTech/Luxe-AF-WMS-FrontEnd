@@ -81,24 +81,9 @@
 
     <el-card class="mt20">
 
-      <el-row :gutter="10" class="mb8" type="flex" justify="space-between" align="middle">
-        <el-col :span="12">
-          <div style="display: flex; align-items: center; gap: 12px;">
-            <span style="font-size: large">{{ tr('出库单') }}</span>
-            <span v-if="selectedOrders.length > 0" style="font-size: 13px; color: #606266;">
-              {{ isEn ? `Selected ${selectedOrders.length}` : `已勾选 ${selectedOrders.length} 单` }}
-              <el-button link type="primary" size="small" @click="clearSelectedOrders">{{ isEn ? 'Clear' : '清空' }}</el-button>
-            </span>
-          </div>
-        </el-col>
-        <el-col :span="12" style="text-align: right;">
-          <el-button
-            type="success"
-            plain
-            icon="Download"
-            @click="batchExportOpen = true"
-            v-hasPermi="['wms:shipment:all']"
-          >{{ selectedOrders.length > 0 ? (isEn ? `Batch Export (${selectedOrders.length})` : `批量导出 (${selectedOrders.length})`) : (isEn ? 'Batch Export' : '批量导出') }}</el-button>
+      <el-row :gutter="10" class="mb8" type="flex" justify="space-between">
+        <el-col :span="6"><span style="font-size: large">{{ tr('出库单') }}</span></el-col>
+        <el-col :span="1.5">
           <el-button
             type="primary"
             plain
@@ -108,15 +93,13 @@
           >{{ tr('新增') }}</el-button>
         </el-col>
       </el-row>
-      <el-table ref="shipmentTableRef" v-loading="loading" :data="shipmentOrderList" border class="mt20"
+      <el-table v-loading="loading" :data="shipmentOrderList" border class="mt20"
                 @expand-change="handleExpandExchange"
-                @selection-change="handleSelectionChange"
                 :row-key="getRowKey"
                 :expand-row-keys="expandedRowKeys"
                 :empty-text="tr('暂无出库单')"
                 cell-class-name="vertical-top-cell"
       >
-        <el-table-column type="selection" width="48" align="center" :reserve-selection="true" />
         <el-table-column type="expand">
           <template #default="props">
             <div style="padding: 0 50px 20px 50px">
@@ -248,14 +231,6 @@
       </el-row>
     </el-card>
     <OptTypeGuideDialog />
-    <OrderBatchExportDialog
-      v-model="batchExportOpen"
-      mode="shipment"
-      :selected-orders="selectedOrders"
-      :initial-query="queryParams"
-      :status-options="translatedShipmentStatusOptions"
-      :type-options="translatedShipmentTypeOptions"
-    />
   </div>
 </template>
 
@@ -270,7 +245,6 @@ import useSettingsStore from '@/store/modules/settings'
 import { translateByMap } from '@/locales/runtime-map'
 import OptTypeGuideIcon from '@/views/wms/order/components/OptTypeGuideIcon.vue'
 import OptTypeGuideDialog from '@/views/wms/order/components/OptTypeGuideDialog.vue'
-import OrderBatchExportDialog from '@/views/wms/order/components/OrderBatchExportDialog.vue'
 import { createProgressLoading } from '@/utils/progressLoading'
 import { blobValidate } from '@/utils/ruoyi'
 import { downloadXlsx, getExportLanguageHeaders, prepareLanguageXlsx } from '@/utils/xlsxTranslate'
@@ -280,19 +254,7 @@ const { proxy } = getCurrentInstance();
 const route = useRoute();
 const { wms_shipment_status, wms_shipment_type} = proxy.useDict("wms_shipment_status", "wms_shipment_type");
 const settingsStore = useSettingsStore()
-const shipmentTableRef = ref(null);
 const shipmentOrderList = ref([]);
-const selectedOrders = ref([]);
-const batchExportOpen = ref(false);
-
-function handleSelectionChange(selection) {
-  selectedOrders.value = selection || [];
-}
-
-function clearSelectedOrders() {
-  selectedOrders.value = [];
-  shipmentTableRef.value?.clearSelection?.();
-}
 const open = ref(false);
 const buttonLoading = ref(false);
 const loading = ref(true);

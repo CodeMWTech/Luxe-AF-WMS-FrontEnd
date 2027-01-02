@@ -235,22 +235,6 @@ export default {
     },
     changelogReleases: [
       {
-        id: '2027-01-smart-check-report-ui-export',
-        month: '2027-01',
-        date: 'January 2027',
-        modules: ['inventory', 'order', 'vendor'],
-        title: 'Stocktake report, inbound/outbound batch export, and supplier settled-memo updates',
-        items: [
-          'Simplified the top summary strip in the Smart Inventory Check Report into a clean four-column grid showing actual shortage, actual surplus, and location mismatch counts directly without redundant formula bars.',
-          'Split the stocktake Location Mismatch view into System Location and Counted Location columns, and added bilingual Excel export for SKU Summary, By Location, Location Mismatch, and a 3-sheet Full Report.',
-          'Added multi-row selection and a Batch Export dialog to Inbound and Outbound orders: filter and combine time ranges (created/updated, asc/desc), statuses, types, warehouses, suppliers/platforms, operators, order numbers, SKUs, and remark flags/keywords (e.g. data clean) with live match counts.',
-          'Batch exports generate a bilingual 2-sheet Excel workbook (Orders Summary + Full Item Details with order metadata, SKU, pricing, brand, category, item supplier, and all remarks).',
-          'Unstocked item lookup now picks Creator from a searchable dropdown of people who actually created currently unstocked SKUs, instead of typing an exact name.',
-          'Supplier Lao Guo settlement numbers were rechecked, with reconciliation notes added on the production records.',
-          'Settled-order memos on the supplier Settled page now open on click instead of hover, so long reconciliation notes are easier to read.',
-        ],
-      },
-      {
         id: '2026-12-new-year-import-stocktake',
         month: '2026-12',
         date: 'December 2026',

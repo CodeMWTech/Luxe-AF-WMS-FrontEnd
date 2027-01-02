@@ -96,25 +96,3 @@ export function smartCheckConfirm(data) {
     timeout: CHECK_ORDER_LONG_TIMEOUT
   })
 }
-
-export function exportSmartCheckOrderReport(id, params = {}, config = {}) {
-  return request({
-    url: '/wms/checkOrder/smart-check/export/' + id,
-    method: 'post',
-    params,
-    responseType: 'blob',
-    timeout: CHECK_ORDER_LONG_TIMEOUT,
-    ...config
-  })
-}
-
-export function exportSmartCheckPreviewReport(previewToken, params = {}, config = {}) {
-  return request({
-    url: '/wms/checkOrder/smart-check/preview/' + previewToken + '/export',
-    method: 'post',
-    params,
-    responseType: 'blob',
-    timeout: CHECK_ORDER_LONG_TIMEOUT,
-    ...config
-  })
-}

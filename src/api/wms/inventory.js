@@ -27,13 +27,6 @@ export function getUnstockedSkusTotalCount(query) {
   })
 }
 
-export function listUnstockedSkuCreators() {
-  return request({
-    url: '/wms/inventory/unstocked-skus/creators',
-    method: 'get'
-  })
-}
-
 export function exportUnstockedSkus(data, config = {}) {
   return request({
     url: '/wms/inventory/unstocked-skus/export',
