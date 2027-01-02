@@ -246,7 +246,7 @@ export default {
           'Added multi-row selection and a Batch Export dialog to Inbound and Outbound orders: filter and combine time ranges (created/updated, asc/desc), statuses, types, warehouses, suppliers/platforms, operators, order numbers, SKUs, and remark flags/keywords (e.g. data clean) with live match counts.',
           'Batch exports generate a bilingual 2-sheet Excel workbook (Orders Summary + Full Item Details with order metadata, SKU, pricing, brand, category, item supplier, and all remarks).',
           'Unstocked item lookup now picks Creator from a searchable dropdown of people who actually created currently unstocked SKUs, instead of typing an exact name.',
-          'Laos supplier settlement numbers were rechecked, with reconciliation notes added on the production records.',
+          'Supplier Lao Guo settlement numbers were rechecked, with reconciliation notes added on the production records.',
           'Settled-order memos on the supplier Settled page now open on click instead of hover, so long reconciliation notes are easier to read.',
         ],
       },
