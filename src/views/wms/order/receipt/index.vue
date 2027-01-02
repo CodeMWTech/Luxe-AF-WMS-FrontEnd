@@ -71,9 +71,24 @@
 
     <el-card class="mt20">
 
-      <el-row :gutter="10" class="mb8" type="flex" justify="space-between">
-        <el-col :span="6"><span style="font-size: large">{{ tr('入库单') }}</span></el-col>
-        <el-col :span="1.5">
+      <el-row :gutter="10" class="mb8" type="flex" justify="space-between" align="middle">
+        <el-col :span="12">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span style="font-size: large">{{ tr('入库单') }}</span>
+            <span v-if="selectedOrders.length > 0" style="font-size: 13px; color: #606266;">
+              {{ isEn ? `Selected ${selectedOrders.length}` : `已勾选 ${selectedOrders.length} 单` }}
+              <el-button link type="primary" size="small" @click="clearSelectedOrders">{{ isEn ? 'Clear' : '清空' }}</el-button>
+            </span>
+          </div>
+        </el-col>
+        <el-col :span="12" style="text-align: right;">
+          <el-button
+            type="success"
+            plain
+            icon="Download"
+            @click="batchExportOpen = true"
+            v-hasPermi="['wms:receipt:all']"
+          >{{ selectedOrders.length > 0 ? (isEn ? `Batch Export (${selectedOrders.length})` : `批量导出 (${selectedOrders.length})`) : (isEn ? 'Batch Export' : '批量导出') }}</el-button>
           <el-button
             type="primary"
             plain
@@ -84,13 +99,15 @@
         </el-col>
       </el-row>
 
-      <el-table v-loading="loading" :data="receiptOrderList" border class="mt20"
+      <el-table ref="receiptTableRef" v-loading="loading" :data="receiptOrderList" border class="mt20"
                 @expand-change="handleExpandExchange"
+                @selection-change="handleSelectionChange"
                 :row-key="getRowKey"
                 :expand-row-keys="expandedRowKeys"
                 :empty-text="tr('暂无入库单')"
                 cell-class-name="vertical-top-cell"
       >
+        <el-table-column type="selection" width="48" align="center" :reserve-selection="true" />
         <el-table-column type="expand">
           <template #default="props">
             <div style="padding: 0 50px 20px 50px">
@@ -225,6 +242,14 @@
       </el-row>
     </el-card>
     <OptTypeGuideDialog />
+    <OrderBatchExportDialog
+      v-model="batchExportOpen"
+      mode="receipt"
+      :selected-orders="selectedOrders"
+      :initial-query="queryParams"
+      :status-options="translatedReceiptStatusOptions"
+      :type-options="translatedReceiptTypeOptions"
+    />
   </div>
 </template>
 
@@ -244,12 +269,25 @@ import { downloadXlsx, getExportLanguageHeaders, prepareLanguageXlsx } from '@/u
 import { useFixedDrag } from '@/utils/useFixedDrag'
 import OptTypeGuideIcon from '@/views/wms/order/components/OptTypeGuideIcon.vue'
 import OptTypeGuideDialog from '@/views/wms/order/components/OptTypeGuideDialog.vue'
+import OrderBatchExportDialog from '@/views/wms/order/components/OrderBatchExportDialog.vue'
 const route = useRoute();
 
 const { proxy } = getCurrentInstance();
 const { wms_receipt_status, wms_receipt_type } = proxy.useDict("wms_receipt_status", "wms_receipt_type");
 const settingsStore = useSettingsStore()
+const receiptTableRef = ref(null);
 const receiptOrderList = ref([]);
+const selectedOrders = ref([]);
+const batchExportOpen = ref(false);
+
+function handleSelectionChange(selection) {
+  selectedOrders.value = selection || [];
+}
+
+function clearSelectedOrders() {
+  selectedOrders.value = [];
+  receiptTableRef.value?.clearSelection?.();
+}
 const open = ref(false);
 const buttonLoading = ref(false);
 const loading = ref(true);

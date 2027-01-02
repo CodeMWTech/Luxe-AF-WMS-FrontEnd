@@ -117,12 +117,20 @@
               <template #label>
                 <span class="label-with-tip">
                   {{ tr('创建人') }}
-                  <el-tooltip :content="tr('创建人精准匹配')" placement="top">
+                  <el-tooltip :content="tr('从下拉列表选择创建人')" placement="top">
                     <el-icon class="label-tip-icon"><QuestionFilled /></el-icon>
                   </el-tooltip>
                 </span>
               </template>
-              <el-input v-model="queryParams.skuCreateBy" clearable :placeholder="tr('请输入')" />
+              <el-select
+                v-model="queryParams.skuCreateBy"
+                clearable
+                filterable
+                style="width: 100%"
+                :placeholder="tr('请选择')"
+              >
+                <el-option v-for="name in creatorOptions" :key="name" :label="name" :value="name" />
+              </el-select>
             </el-form-item>
           </el-col>
           <el-col :xs="24" :sm="12" :md="6" :lg="6">
@@ -491,7 +499,7 @@
 
 <script setup name="UnstockedSkus">
 import { QuestionFilled } from '@element-plus/icons-vue'
-import { exportUnstockedSkus, getUnstockedSkusTotalAmount, getUnstockedSkusTotalCount, listUnstockedSkus } from '@/api/wms/inventory'
+import { exportUnstockedSkus, getUnstockedSkusTotalAmount, getUnstockedSkusTotalCount, listUnstockedSkuCreators, listUnstockedSkus } from '@/api/wms/inventory'
 import { getCurrentSupplier, listSupplierNoPage } from '@/api/wms/supplier'
 import { computed, getCurrentInstance, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -517,6 +525,7 @@ const SELECT_ALL_PAGE_SIZE = 100
 
 const ITEM_CONDITION_OPTIONS = ['S', 'A', 'B', 'C', 'D']
 const AUTH_AGENCY_OPTIONS = ['Entrupy', 'Real Authentication', 'Legitmark', 'CheckCheck', 'N/A']
+const creatorOptions = ref([])
 
 const { proxy } = getCurrentInstance()
 const router = useRouter()
@@ -1098,8 +1107,17 @@ async function initSupplierFilter() {
   }
 }
 
+async function loadCreatorOptions() {
+  try {
+    const res = await listUnstockedSkuCreators()
+    creatorOptions.value = Array.isArray(res?.data) ? res.data.filter(Boolean) : []
+  } catch (_) {
+    creatorOptions.value = []
+  }
+}
+
 function initLookupOptions() {
-  const tasks = []
+  const tasks = [loadCreatorOptions()]
   if (!wmsStore.itemBrandList.length) {
     tasks.push(wmsStore.getItemBrandList())
   }

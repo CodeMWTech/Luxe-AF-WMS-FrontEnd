@@ -52,6 +52,31 @@ export function exportReceiptOrder(id, config = {}) {
   })
 }
 
+export function getReceiptBatchExportOperators() {
+  return request({
+    url: '/wms/receiptOrder/batch-export/operators',
+    method: 'get'
+  })
+}
+
+export function previewReceiptBatchExport(data = {}) {
+  return request({
+    url: '/wms/receiptOrder/batch-export/preview',
+    method: 'post',
+    data
+  })
+}
+
+export function batchExportReceiptOrders(data = {}, config = {}) {
+  return request({
+    url: '/wms/receiptOrder/batch-export',
+    method: 'post',
+    data,
+    responseType: 'blob',
+    ...config
+  })
+}
+
 // 执行入库
 export function warehousing(data) {
   return request({

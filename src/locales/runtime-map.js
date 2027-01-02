@@ -608,6 +608,7 @@ const zhToEnMap = {
   商品名称模糊匹配: 'Fuzzy match on item name',
   年份精准匹配: 'Exact match on year',
   创建人精准匹配: 'Exact match on creator',
+  从下拉列表选择创建人: 'Select a creator from the dropdown',
   '首次入库时间': 'First Inbound Time',
   '本库位首次入库时间': 'First Inbound at This Location',
   '本库位最后出库时间': 'Last Outbound at This Location',
