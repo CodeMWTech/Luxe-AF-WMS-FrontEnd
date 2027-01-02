@@ -139,8 +139,17 @@
       <el-table-column :label="text('付款日期', 'Payment date')" width="120">
         <template #default="{ row }">{{ row.paymentDate || '-' }}</template>
       </el-table-column>
-      <el-table-column :label="text('结算备注', 'Memo')" min-width="180" show-overflow-tooltip>
-        <template #default="{ row }">{{ row.memo || '-' }}</template>
+      <el-table-column :label="text('结算备注', 'Memo')" min-width="180">
+        <template #default="{ row }">
+          <el-button
+            v-if="row.memo"
+            link
+            type="primary"
+            class="memo-preview-btn"
+            @click="openMemoDialog(row)"
+          >{{ row.memo }}</el-button>
+          <span v-else>-</span>
+        </template>
       </el-table-column>
       <el-table-column :label="text('操作人', 'Operator')" prop="recordedBy" width="120" />
       <el-table-column :label="text('操作时间', 'Operated at')" width="175">
@@ -182,7 +191,10 @@
         <el-descriptions-item :label="text('操作时间', 'Operated at')">{{ displayTime(detail.recordedAt) }}</el-descriptions-item>
         <el-descriptions-item :label="text('执行日期', 'Execution date')">{{ detail.executionDate || '-' }}</el-descriptions-item>
         <el-descriptions-item :label="text('付款日期', 'Payment date')">{{ detail.paymentDate || '-' }}</el-descriptions-item>
-        <el-descriptions-item :label="text('结算备注', 'Memo')" :span="2">{{ detail.memo || '-' }}</el-descriptions-item>
+        <el-descriptions-item :label="text('结算备注', 'Memo')" :span="2">
+          <el-button v-if="detail.memo" link type="primary" class="memo-preview-btn" @click="openMemoDialog(detail)">{{ detail.memo }}</el-button>
+          <span v-else>-</span>
+        </el-descriptions-item>
         <el-descriptions-item label="SKU">{{ detail.skuCount || 0 }}</el-descriptions-item>
         <el-descriptions-item :label="text('商品数量', 'Product qty')">{{ quantity(detail.productQuantity) }}</el-descriptions-item>
         <el-descriptions-item :label="text('已售数量', 'Delivered')">{{ quantity(detail.soldQuantity) }}</el-descriptions-item>
@@ -254,6 +266,20 @@
           {{ text('导出 Excel', 'Export Excel') }}
         </el-button>
         <el-button v-if="detail.recordStatus === 'CONFIRMED'" v-hasPermi="['wms:vendor:list']" type="primary" :loading="invoiceLoadingId === String(detail.id)" :disabled="detailLoading || invoiceLoadingId !== null" @click="exportInvoice(detail)">{{ text('发票打印', 'Export Invoice') }}</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="memoDialogVisible"
+      :title="memoDialogTitle"
+      width="640px"
+      top="12vh"
+      append-to-body
+      class="settlement-memo-dialog"
+    >
+      <div class="memo-dialog-body">{{ memoDialogText }}</div>
+      <template #footer>
+        <el-button type="primary" @click="memoDialogVisible = false">{{ text('关闭', 'Close') }}</el-button>
       </template>
     </el-dialog>
 
@@ -462,6 +488,19 @@ const summary = reactive({ recordCount: 0, confirmedCount: 0, settlementAmount: 
 const dateEditorVisible = ref(false)
 const dateSaving = ref(false)
 const dateEditor = reactive({ id: undefined, settlementNo: '', executionDate: '', paymentDate: undefined })
+const memoDialogVisible = ref(false)
+const memoDialogTitle = ref('')
+const memoDialogText = ref('')
+
+function openMemoDialog(row) {
+  if (!row?.memo) return
+  const orderNo = row.settlementNo || ''
+  memoDialogTitle.value = orderNo
+    ? text(`结算备注 - ${orderNo}`, `Memo - ${orderNo}`)
+    : text('结算备注', 'Memo')
+  memoDialogText.value = String(row.memo)
+  memoDialogVisible.value = true
+}
 
 const queryParams = reactive({
   pageNum: 1,
@@ -922,6 +961,30 @@ onMounted(async () => {
 .query-form,
 .detail-summary {
   margin-bottom: 16px;
+}
+
+.memo-preview-btn {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.memo-dialog-body {
+  max-height: 60vh;
+  overflow: auto;
+  padding: 4px 2px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 16px;
+  line-height: 1.7;
+  color: #303133;
 }
 
 .restore-history { margin-bottom: 20px; }
